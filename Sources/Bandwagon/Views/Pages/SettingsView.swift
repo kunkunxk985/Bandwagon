@@ -421,7 +421,7 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            if case .available(let version, _) = updateCenter.phase {
+            if let version = foundUpdateVersion {
                 Text("新版本 \(version)")
                     .font(.system(size: 12, weight: .medium))
             }
@@ -452,6 +452,20 @@ struct SettingsView: View {
                 .buttonStyle(.bordered)
                 .disabled(manualFallbackBusy)
             }
+        }
+    }
+
+    /// The newest version found, shown while it waits to install and while
+    /// it downloads and installs, so an automatic install never happens
+    /// without naming the version first.
+    private var foundUpdateVersion: String? {
+        switch updateCenter.phase {
+        case .available(let version, _):
+            return version
+        case .downloading, .installing:
+            return updateCenter.fallbackUpdate?.version
+        case .idle, .checking, .upToDate, .failed:
+            return nil
         }
     }
 

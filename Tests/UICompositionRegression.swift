@@ -558,6 +558,13 @@ struct UICompositionRegression {
             "Updates must check themselves after launch and install when one is found; the toggle, its setting, and the loop must stay wired"
         )
         require(
+            settings.contains("if let version = foundUpdateVersion") &&
+            settings.contains("private var foundUpdateVersion: String?") &&
+            settings.contains("case .downloading, .installing:") &&
+            settings.contains("return updateCenter.fallbackUpdate?.version"),
+            "The newest version must stay visible while it downloads and installs, not only while it waits"
+        )
+        require(
             !overview.contains("3X-UI 已连接") &&
             !overview.contains("面板运行正常") &&
             !overview.contains("查看客户端") &&
