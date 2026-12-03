@@ -24,13 +24,26 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.handle_write()
         elif self.path == "/private/":
             self.send(200, '<meta name="csrf-token" content="fixture-csrf">', 'csrf=fixture; Path=/private/')
+        elif self.path == "/private/panel/csrf-token":
+            # Post-login mint, as the panel's own SPA does at startup. In
+            # csrf-rotate mode the pre-login token stops working for POSTs
+            # after login, so only this fresh token is accepted there.
+            if "session=authenticated" not in self.headers.get("Cookie", ""):
+                self.send(401, {})
+            elif self.mode == "csrf-rotate":
+                self.send(200, {"success": True, "obj": "fixture-csrf-2"})
+            else:
+                self.send(200, {"success": True, "obj": "fixture-csrf"})
         elif self.path == "/private/panel/api/inbounds/list":
             if "session=authenticated" not in self.headers.get("Cookie", ""):
                 self.send(401, {})
             elif self.mode == "403": self.send(403, "")
             elif self.mode == "invalid": self.send(200, {"success": True, "obj": {"unexpected": []}})
             else:
-                self.send(200, {"success": True, "obj": [{"remark": "fixture", "protocol": "vless", "settings": json.dumps({"clients": [{"email": "fixture", "id": "uuid-1", "subId": "sub-fixture", "flow": "xtls-rprx-vision", "enable": True, "totalGB": 0, "expiryTime": 0}]}), "clientStats": [{"email": "fixture", "up": 2, "down": 3}]}]})
+                stats = {"email": "fixture", "up": 2, "down": 3}
+                if self.mode == "onlines-down":
+                    stats["lastOnline"] = int(time.time() * 1000)
+                self.send(200, {"success": True, "obj": [{"remark": "fixture", "protocol": "vless", "settings": json.dumps({"clients": [{"email": "fixture", "id": "uuid-1", "subId": "sub-fixture", "flow": "xtls-rprx-vision", "enable": True, "totalGB": 0, "expiryTime": 0}]}), "clientStats": [stats]}]})
         else: self.send(404, "")
     def do_POST(self):
         if self.path.startswith("/bwh/"):
@@ -63,7 +76,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 or self.path == "/private/panel/api/setting/defaultSettings":
             self.handle_write()
         elif self.path.endswith("/onlines"):
-            if self.headers.get("X-CSRF-Token") != "fixture-csrf": self.send(403, "")
+            if self.mode == "onlines-down": self.send(403, "")
+            elif self.mode == "csrf-rotate":
+                if self.headers.get("X-CSRF-Token") != "fixture-csrf-2": self.send(403, "")
+                else: self.send(200, {"success": True, "obj": ["fixture"]})
+            elif self.headers.get("X-CSRF-Token") != "fixture-csrf": self.send(403, "")
             else: self.send(200, {"success": True, "obj": ["fixture"]})
         elif self.mode == "403": self.send(403, "")
         else: self.send(404, "")
@@ -132,6 +149,8 @@ threading.Thread(target=server.serve_forever, daemon=True).start()
 try:
     for mode, expected in [
         ("success", "success"),
+        ("csrf-rotate", "csrf-rotate"),
+        ("onlines-down", "onlines-down"),
         ("403", "403"),
         ("auth", "HTTP 200"),
         ("invalid", "无法识别"),

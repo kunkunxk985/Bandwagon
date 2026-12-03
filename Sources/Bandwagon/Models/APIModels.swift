@@ -34,6 +34,11 @@ struct XUIOverview: Codable {
     var clients: [Client]?
     var onlineCount: Int?
     var clientCount: Int?
+    /// True when the traffic list answered but the online set could not be
+    /// read at all. The client list is still shown — usage is fresh — but the
+    /// 在线 count is an estimate from `lastOnline`, not a live reading, so
+    /// the header says 未知 instead of a 0 the data does not support.
+    var onlineUnknown: Bool? = nil
 }
 
 /// Single source of truth for quota-utilisation thresholds. Both the client state
