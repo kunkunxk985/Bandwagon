@@ -35,6 +35,13 @@ struct ContentView: View {
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            splitView
+            ShellStatusBar()
+        }
+    }
+
+    private var splitView: some View {
         NavigationSplitView {
             sidebar
         } detail: {

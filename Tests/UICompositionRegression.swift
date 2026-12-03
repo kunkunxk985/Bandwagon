@@ -16,6 +16,10 @@ struct UICompositionRegression {
         let onboarding = try source("Sources/Bandwagon/Views/Pages/ConnectionOnboardingView.swift")
         let launchOnboarding = try source("Sources/Bandwagon/Services/LaunchOnboarding.swift")
         let updateCenter = try source("Sources/Bandwagon/Services/AppUpdateInstaller.swift")
+        let shellStatusBar = try source("Sources/Bandwagon/Views/Shell/ShellStatusBar.swift")
+        let appFonts = try source("Sources/Bandwagon/Views/DesignSystem/AppFonts.swift")
+        let packageApp = try source("scripts/package-app.sh")
+        let fetchFonts = try source("scripts/fetch-fonts.sh")
 
         require(
             theme.contains("VStack(alignment: .leading, spacing: 0) {\n            content"),
@@ -574,7 +578,61 @@ struct UICompositionRegression {
             "Overview must omit the healthy 3X-UI status strip and still handle XUI failures"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, and automatic updates")
+        // Batch 1: tinted status pills, pill buttons, bundled fonts, bottom status bar.
+        require(
+            components.contains("tint.opacity(0.13)") &&
+            components.contains("in: Capsule()") &&
+            components.contains(".custom(AppFonts.ui, size: size)"),
+            "Status pills must be tinted capsules: a wash of the state colour, dot and word together"
+        )
+        require(
+            theme.contains("struct PrimaryButtonStyle: ButtonStyle") &&
+            theme.contains("struct SecondaryButtonStyle: ButtonStyle") &&
+            theme.contains(".frame(height: 40)") &&
+            !statusViews.contains(".borderedProminent") &&
+            !connectionFields.contains(".borderedProminent") &&
+            !onboarding.contains(".borderedProminent") &&
+            !onboarding.contains(".buttonStyle(.bordered)") &&
+            !settings.contains(".borderedProminent") &&
+            !settings.contains(".buttonStyle(.bordered)") &&
+            !detail.contains(".borderedProminent"),
+            "Primary actions must be one solid blue pill per screen and secondary actions outline pills; no system prominent/bordered button may remain"
+        )
+        require(
+            theme.contains(".custom(AppFonts.ui, size: 11.5)") &&
+            theme.contains(".custom(AppFonts.ui, size: 13)") &&
+            theme.contains(".custom(AppFonts.display, size: size)") &&
+            theme.contains(".monospacedDigit()") &&
+            app.contains("AppFonts.register()") &&
+            appFonts.contains("\"Satoshi Variable\"") &&
+            appFonts.contains("\"Clash Display Variable\"") &&
+            appFonts.contains("CTFontManagerRegisterFontsForURL"),
+            "UI text must render in Satoshi and large numbers in Clash Display with tabular figures, registered at launch"
+        )
+        require(
+            contentView.contains("ShellStatusBar()") &&
+            shellStatusBar.contains("所有服务正常") &&
+            shellStatusBar.contains("个服务异常") &&
+            shellStatusBar.contains("正在同步") &&
+            shellStatusBar.contains("尚未配置服务") &&
+            shellStatusBar.contains("model.overview.bwh?.error") &&
+            shellStatusBar.contains("model.overview.xui?.error"),
+            "The shell must end in a status bar driven by the real model state"
+        )
+        require(
+            !overview.contains(".frame(width: 52"),
+            "The top-client pill must not be squeezed into the old 52pt slot once it carries a tinted background"
+        )
+        require(
+            packageApp.contains("fetch-fonts.sh") &&
+            packageApp.contains("Contents/Resources/Fonts") &&
+            packageApp.contains("Satoshi-Variable.ttf missing") &&
+            fetchFonts.contains("api.fontshare.com/v2/fonts/download/satoshi") &&
+            fetchFonts.contains("api.fontshare.com/v2/fonts/download/clash-display"),
+            "Packaging must fetch the Fontshare kits at build time and copy them into the app bundle, failing loudly if a font is missing"
+        )
+
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, and the shell status bar")
     }
 
     private static func source(_ path: String) throws -> String {

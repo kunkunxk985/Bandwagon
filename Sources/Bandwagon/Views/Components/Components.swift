@@ -238,16 +238,22 @@ struct StatusPill: View {
     var size: CGFloat = 12
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 5) {
             Circle()
                 .fill(tint)
                 .frame(width: 6, height: 6)
             Text(title)
-                .font(.system(size: size, weight: .medium))
-                .foregroundStyle(tint == .secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.primary))
+                .font(.custom(AppFonts.ui, size: size).weight(.medium))
+                // The tint carries the word too, on a wash of itself: pale in
+                // light mode, dim in dark mode, because the tint colours are
+                // already dynamic. Secondary stays neutral grey text.
+                .foregroundStyle(tint == .secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(tint))
                 .lineLimit(1)
         }
         .fixedSize()
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(tint.opacity(0.13), in: Capsule())
     }
 }
 

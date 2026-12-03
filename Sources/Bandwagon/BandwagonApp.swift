@@ -8,6 +8,10 @@ struct BandwagonApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(MenuBarPreference.key) private var showMenuBar = true
 
+    init() {
+        AppFonts.register()
+    }
+
     var body: some Scene {
         WindowGroup(id: Self.mainWindowID) {
             AppRootView()

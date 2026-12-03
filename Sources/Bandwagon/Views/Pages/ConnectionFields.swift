@@ -73,7 +73,7 @@ enum ConnectionFields {
     private static func labeledField(_ title: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
+                .font(Theme.label)
                 .foregroundStyle(.secondary)
             TextField(title, text: text)
                 .textFieldStyle(.roundedBorder)
@@ -84,7 +84,7 @@ enum ConnectionFields {
     private static func labeledCredential(_ title: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
+                .font(Theme.label)
                 .foregroundStyle(.secondary)
             RomanCredentialField(title, text: text)
                 .frame(minHeight: 34)
@@ -94,7 +94,7 @@ enum ConnectionFields {
     private static func labeledSecret(_ title: String, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 12, weight: .medium))
+                .font(Theme.label)
                 .foregroundStyle(.secondary)
             RomanCredentialField(title, text: text, isSecure: true)
                 .frame(minHeight: 34)
@@ -112,14 +112,13 @@ enum ConnectionFields {
                 if saving {
                     ProgressView()
                         .controlSize(.small)
+                        .tint(.white)
                 }
                 Text(saving ? "连接中…" : title)
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(Theme.accent)
-        .controlSize(.large)
+        .buttonStyle(PrimaryButtonStyle())
         .disabled(saving || !enabled)
         .padding(.top, 4)
     }

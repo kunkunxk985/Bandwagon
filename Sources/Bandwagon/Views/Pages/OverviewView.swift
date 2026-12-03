@@ -311,7 +311,8 @@ private struct TopClientRow: View {
             Spacer(minLength: 8)
 
             StatusPill(title: client.state.title, tint: client.state.swiftColor)
-                .frame(width: 52, alignment: .leading)
+                // Tinted pills are wider than the old dot-and-word ones.
+                .frame(width: 60, alignment: .leading)
 
             // Single accent colour: the state beside the name already carries risk,
             // so colouring the bars too only added noise to the first screen.

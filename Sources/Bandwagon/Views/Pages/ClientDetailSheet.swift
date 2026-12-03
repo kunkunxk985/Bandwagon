@@ -120,7 +120,7 @@ struct ClientDetailSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(client.name)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.custom(AppFonts.ui, size: 17).weight(.semibold))
                     .lineLimit(1)
                 Text(subtitle(client))
                     .font(.system(size: 12))
@@ -361,9 +361,7 @@ struct ClientDetailSheet: View {
                 }
                 .controlSize(.small)
                 Button("保存…") { askSave(client) }
-                    .controlSize(.small)
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                    .buttonStyle(PrimaryButtonStyle())
                     .disabled(working || changes(for: client).isEmpty || (!form.unlimited && form.quotaGB <= 0))
             }
         }
