@@ -27,7 +27,7 @@ jobs:
           BANDWAGON_APP_OUTPUT: ${{ runner.temp }}/Bandwagon/Bandwagon.app
         run: |
           mkdir -p "$(dirname "$BANDWAGON_APP_OUTPUT")"
-          ./scripts/package-app.sh
+          bash ./scripts/package-app.sh
           bash ./scripts/verify-credential-bridge.sh "$BANDWAGON_APP_OUTPUT/Contents/Resources/BandwagonCredentialBridge"
 
       - name: Create zip and DMG
@@ -56,7 +56,5 @@ jobs:
             ${{ steps.artifacts.outputs.dmg }}
           body: |
             macOS 15+，Apple Silicon（`arm64`）构建。
-
             **推荐**：下载 `Bandwagon-*-macOS.dmg`，打开后把 Bandwagon 拖到「应用程序」文件夹。
-
             也可使用 zip 解压后手动安装。首次若被拦截：右键应用 → **打开**（临时签名，未经公证）。首次运行后在设置里填写 VEID、API Key 与 3X-UI 信息。
