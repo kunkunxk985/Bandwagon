@@ -236,21 +236,70 @@ enum XUIClient {
         var csrf: String?
         if settings.xuiApiToken.isEmpty {
             csrf = try await login(base: base, settings: settings, session: session)
+            // The token scraped from the login page belongs to the pre-login
+            // session. 3X-UI only accepts X-CSRF-Token on unsafe methods when
+            // it matches the token stored in the *current* session, so POSTs
+            // made with the pre-login token can be rejected (403) while GETs
+            // keep working — the panel then looks fine in a browser while the
+            // app reports everyone offline. The panel's own SPA fetches a
+            // fresh token at startup via GET /panel/csrf-token; do the same.
+            if let fresh = await freshCSRFToken(base: base, settings: settings, session: session, fallback: csrf) {
+                csrf = fresh
+            }
         }
         return try await body(base, session, csrf)
+    }
+
+    /// Mints a CSRF token for the logged-in session, as the panel's own SPA
+    /// does at startup. Tries the v3 path first, then the older root path.
+    /// Returns the pre-login token when neither answers with a token string,
+    /// so panels without the endpoint keep working as before.
+    private static func freshCSRFToken(
+        base: String,
+        settings: AppSettings,
+        session: URLSession,
+        fallback: String?
+    ) async -> String? {
+        for path in ["/panel/csrf-token", "/csrf-token"] {
+            if let raw = try? await request("GET", base: base, path: path, settings: settings, session: session, csrf: fallback),
+               let token = raw as? String, !token.isEmpty {
+                return token
+            }
+        }
+        return fallback
     }
 
     private static func overview(base: String, settings: AppSettings, session: URLSession, csrf: String?) async throws -> XUIOverview {
         let inbounds = try await inboundsList(base: base, settings: settings, session: session, csrf: csrf)
         let online = await onlineEmails(base: base, settings: settings, session: session, csrf: csrf)
-        var clients = parseClients(inbounds: inbounds, online: online)
+        var clients = parseClients(inbounds: inbounds, online: online ?? [])
+        // When the online set could not be read at all, do not pretend nobody
+        // is online: a client whose last traffic stamp is fresh was online
+        // moments ago, which is what the panel itself means by "online".
+        // The overview still says the live read failed, so the header shows
+        // 未知 instead of a 0 the data does not support.
+        var onlineUnknown = false
+        if online == nil {
+            onlineUnknown = true
+            let now = Date().timeIntervalSince1970 * 1000
+            for index in clients.indices {
+                guard clients[index].online != true,
+                      var last = clients[index].lastOnline.map(Double.init),
+                      last > 0 else { continue }
+                if last < 100_000_000_000 { last *= 1000 }
+                if last <= now, now - last < onlineGraceMillis {
+                    clients[index].online = true
+                }
+            }
+        }
         clients.sort { ($0.used ?? 0) > ($1.used ?? 0) }
         return XUIOverview(
             configured: true,
             error: nil,
             clients: clients,
             onlineCount: clients.filter { $0.online == true }.count,
-            clientCount: clients.count
+            clientCount: clients.count,
+            onlineUnknown: onlineUnknown
         )
     }
 
@@ -396,7 +445,19 @@ enum XUIClient {
         throw XUIError.invalidResponse
     }
 
-    private static func onlineEmails(base: String, settings: AppSettings, session: URLSession, csrf: String?) async -> Set<String> {
+    /// The online set, or nil when it could not be determined at all.
+    ///
+    /// The online list is a separate read from the traffic list, and it is the
+    /// only thing that says "connected right now". Every failure here used to
+    /// be swallowed and rendered as "nobody online", so a dead endpoint looked
+    /// exactly like an empty server. Returning nil instead lets the caller say
+    /// "unknown" — and fall back to `lastOnline` — instead of lying with a 0.
+    /// A request only counts as a determination when it answers with the
+    /// shape the panel documents (`obj` as an array of emails); anything else
+    /// is a shape we do not understand, not proof of zero online users.
+    private static func onlineEmails(
+        base: String, settings: AppSettings, session: URLSession, csrf: String?
+    ) async -> Set<String>? {
         let paths = [
             ("POST", "/panel/api/clients/onlines"),
             ("POST", "/panel/api/inbounds/onlines"),
@@ -404,8 +465,11 @@ enum XUIClient {
             ("GET", "/panel/api/clients/onlines"),
         ]
         var emails = Set<String>()
+        var determined = false
         for (method, path) in paths {
             guard let raw = try? await request(method, base: base, path: path, settings: settings, session: session, csrf: csrf) else { continue }
+            guard raw is [Any] else { continue }
+            determined = true
             for item in JSONValue.array(raw) {
                 if let s = item as? String, !s.isEmpty { emails.insert(s) }
                 if let d = item as? [String: Any] {
@@ -415,8 +479,14 @@ enum XUIClient {
             }
             if !emails.isEmpty { break }
         }
-        return emails
+        return determined ? emails : nil
     }
+
+    /// How fresh `lastOnline` must be for a client to count as online when the
+    /// live online set could not be read. The app polls about once a minute;
+    /// five minutes covers a few missed polls without resurrecting clients
+    /// that genuinely went away.
+    private static let onlineGraceMillis: Double = 5 * 60 * 1000
 
     private static func parseClients(inbounds: [[String: Any]], online: Set<String>) -> [Client] {
         var clients: [Client] = []

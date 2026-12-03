@@ -84,6 +84,30 @@ import Foundation
      print("PASS Bandwagon credential failure routes to Settings")
      return
    }
+   if expected == "csrf-rotate" {
+     do {
+       let result = try await XUIClient.fetch(settings)
+       guard result.clients?.count == 1, result.onlineCount == 1, result.onlineUnknown != true else {
+         print("FAIL re-minted CSRF token must restore the online set: onlineCount=\(result.onlineCount ?? -1) unknown=\(result.onlineUnknown ?? false)"); exit(1)
+       }
+       print("PASS post-login CSRF re-mint restores online status (fixture)")
+     } catch {
+       print("FAIL csrf-rotate: \(XUIError.safeMessage(error))"); exit(1)
+     }
+     return
+   }
+   if expected == "onlines-down" {
+     do {
+       let result = try await XUIClient.fetch(settings)
+       guard result.clients?.count == 1, result.onlineCount == 1, result.onlineUnknown == true, result.error == nil else {
+         print("FAIL unreadable online set must fall back to lastOnline, not render 0: onlineCount=\(result.onlineCount ?? -1) unknown=\(result.onlineUnknown ?? false) error=\(result.error ?? "nil")"); exit(1)
+       }
+       print("PASS unreadable online set falls back to lastOnline and says unknown (fixture)")
+     } catch {
+       print("FAIL onlines-down: \(XUIError.safeMessage(error))"); exit(1)
+     }
+     return
+   }
    do {
      let result = try await XUIClient.fetch(settings)
      guard expected == "success", result.clients?.count == 1, result.onlineCount == 1 else { print("FAIL expected \(expected)"); exit(1) }

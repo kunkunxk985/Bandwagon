@@ -63,7 +63,7 @@ struct ClientsView: View {
                     SummaryTile(
                         dotColor: ClientState.online.swiftColor,
                         title: "在线",
-                        value: "\(clients.filter(\.isConnected).count)"
+                        value: model.overview.xui?.onlineUnknown == true ? "未知" : "\(clients.filter(\.isConnected).count)"
                     )
                     StatDivider(height: 40)
                     SummaryTile(
