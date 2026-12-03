@@ -15,6 +15,7 @@ struct UICompositionRegression {
         let appRoot = try source("Sources/Bandwagon/Views/Shell/AppRootView.swift")
         let onboarding = try source("Sources/Bandwagon/Views/Pages/ConnectionOnboardingView.swift")
         let launchOnboarding = try source("Sources/Bandwagon/Services/LaunchOnboarding.swift")
+        let updateCenter = try source("Sources/Bandwagon/Services/AppUpdateInstaller.swift")
 
         require(
             theme.contains("VStack(alignment: .leading, spacing: 0) {\n            content"),
@@ -546,6 +547,24 @@ struct UICompositionRegression {
             "Traffic reset sync is configured only in Settings; Clients shows no sync UI"
         )
         require(
+            appRoot.contains("AppUpdateCenter.shared.startAutomaticUpdates(enabled: model.settings.autoUpdate)") &&
+            settings.contains("Toggle(\"自动检查并安装更新\", isOn: $draft.autoUpdate)") &&
+            settings.contains("onChange(of: draft.autoUpdate)") &&
+            settingsStore.contains("object[\"AUTO_UPDATE\"]") &&
+            settingsStore.contains("settings.autoUpdate") &&
+            updateCenter.contains("func startAutomaticUpdates(enabled: Bool)") &&
+            updateCenter.contains("performCheck(autoInstall: true)") &&
+            updateCenter.contains("Task.sleep(for: .seconds(6 * 60 * 60))"),
+            "Updates must check themselves after launch and install when one is found; the toggle, its setting, and the loop must stay wired"
+        )
+        require(
+            settings.contains("if let version = foundUpdateVersion") &&
+            settings.contains("private var foundUpdateVersion: String?") &&
+            settings.contains("case .downloading, .installing:") &&
+            settings.contains("return updateCenter.fallbackUpdate?.version"),
+            "The newest version must stay visible while it downloads and installs, not only while it waits"
+        )
+        require(
             !overview.contains("3X-UI 已连接") &&
             !overview.contains("面板运行正常") &&
             !overview.contains("查看客户端") &&
@@ -555,7 +574,7 @@ struct UICompositionRegression {
             "Overview must omit the healthy 3X-UI status strip and still handle XUI failures"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, and cached formatters")
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, and automatic updates")
     }
 
     private static func source(_ path: String) throws -> String {

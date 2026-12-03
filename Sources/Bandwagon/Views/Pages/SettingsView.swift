@@ -13,8 +13,6 @@ struct SettingsView: View {
     @State private var saving = false
     @AppStorage(MenuBarPreference.key) private var showMenuBar = true
     @ObservedObject private var updateCenter = AppUpdateCenter.shared
-    @State private var manualFallbackDMG: URL?
-    @State private var manualFallbackBusy = false
 
     private var isDirty: Bool { draft != model.settings }
 
@@ -139,6 +137,11 @@ struct SettingsView: View {
         .onChange(of: draft.syncClientResetWithServer) { _, newValue in
             guard newValue != model.settings.syncClientResetWithServer else { return }
             performSave()
+        }
+        .onChange(of: draft.autoUpdate) { _, newValue in
+            guard newValue != model.settings.autoUpdate else { return }
+            performSave()
+            AppUpdateCenter.shared.startAutomaticUpdates(enabled: newValue)
         }
     }
 
@@ -400,37 +403,41 @@ struct SettingsView: View {
                 }
             }
 
-            if case .available(let version, _) = updateCenter.phase {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 12) {
+                    Text("自动检查并安装更新")
+                        .font(.system(size: 12))
+
+                    Spacer(minLength: 12)
+
+                    Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+                Text("启动后自动检查，发现新版本直接下载安装并重启。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+
+            if let version = foundUpdateVersion {
                 Text("新版本 \(version)")
                     .font(.system(size: 12, weight: .medium))
             }
 
-            if case .failed = updateCenter.phase {
-                fallbackUpdateActions
-            }
         }
     }
 
-    @ViewBuilder
-    private var fallbackUpdateActions: some View {
-        HStack(spacing: 12) {
-            if manualFallbackBusy {
-                ProgressView()
-                    .controlSize(.small)
-            }
-            Spacer()
-            if let dmg = manualFallbackDMG {
-                Button("在访达中显示") {
-                    NSWorkspace.shared.activateFileViewerSelecting([dmg])
-                }
-                .buttonStyle(.bordered)
-            } else if let info = updateCenter.fallbackUpdate {
-                Button(manualFallbackBusy ? "下载中…" : "手动下载安装包") {
-                    downloadFallbackDMG(info)
-                }
-                .buttonStyle(.bordered)
-                .disabled(manualFallbackBusy)
-            }
+    /// The newest version found, shown while it waits to install and while
+    /// it downloads and installs, so an automatic install never happens
+    /// without naming the version first.
+    private var foundUpdateVersion: String? {
+        switch updateCenter.phase {
+        case .available(let version, _):
+            return version
+        case .downloading, .installing:
+            return updateCenter.fallbackUpdate?.version
+        case .idle, .checking, .upToDate, .failed:
+            return nil
         }
     }
 
@@ -471,24 +478,6 @@ struct SettingsView: View {
             return Theme.warning
         default:
             return .secondary
-        }
-    }
-
-    private func downloadFallbackDMG(_ info: ReleaseUpdateInfo) {
-        guard !manualFallbackBusy else { return }
-        manualFallbackBusy = true
-        Task {
-            defer { manualFallbackBusy = false }
-            do {
-                let fileURL = try await ReleaseUpdateClient.downloadRelease(
-                    dmgURL: info.dmgDownloadURL,
-                    version: info.version
-                )
-                manualFallbackDMG = fileURL
-                NSWorkspace.shared.activateFileViewerSelecting([fileURL])
-            } catch {
-                // Optional fallback; main error line stays visible.
-            }
         }
     }
 

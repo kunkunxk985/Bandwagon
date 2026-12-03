@@ -32,6 +32,7 @@ struct AppRootView: View {
             await model.restoreSettings()
             LaunchOnboarding.completeForExistingInstallIfNeeded(settings: model.settings)
             showOnboarding = LaunchOnboarding.shouldShowWizard(settings: model.settings)
+            AppUpdateCenter.shared.startAutomaticUpdates(enabled: model.settings.autoUpdate)
             routingReady = true
         }
     }
