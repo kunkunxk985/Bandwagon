@@ -55,36 +55,6 @@ enum ReleaseUpdateClient {
         return .updateAvailable(ReleaseUpdateInfo(version: version, dmgDownloadURL: url))
     }
 
-    static func downloadRelease(
-        dmgURL: URL,
-        version: String,
-        session: URLSession = .shared
-    ) async throws -> URL {
-        let destination = downloadsDirectory()
-            .appendingPathComponent("Bandwagon-\(version)-macOS.dmg", isDirectory: false)
-
-        var request = URLRequest(url: dmgURL)
-        applyGitHubAuth(to: &request, token: "")
-
-        let (temporaryURL, response) = try await session.download(for: request)
-        guard let http = response as? HTTPURLResponse else {
-            throw ReleaseUpdateError.downloadFailed("下载失败：服务器未返回有效响应。")
-        }
-        if http.statusCode == 401 || http.statusCode == 403 {
-            throw httpAccessFailure(statusCode: http.statusCode)
-        }
-        guard (200 ... 299).contains(http.statusCode) else {
-            throw ReleaseUpdateError.downloadFailed("下载失败（HTTP \(http.statusCode)）。")
-        }
-
-        let manager = FileManager.default
-        if manager.fileExists(atPath: destination.path) {
-            try manager.removeItem(at: destination)
-        }
-        try manager.moveItem(at: temporaryURL, to: destination)
-        return destination
-    }
-
     static func applyGitHubAuth(to request: inout URLRequest, token: String) {
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("Bandwagon", forHTTPHeaderField: "User-Agent")
@@ -156,10 +126,6 @@ enum ReleaseUpdateClient {
         assets.first { asset in
             asset.name.hasPrefix("Bandwagon-") && asset.name.hasSuffix("-macOS.dmg")
         }
-    }
-
-    private static func downloadsDirectory() -> URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads", isDirectory: true)
     }
 }
 

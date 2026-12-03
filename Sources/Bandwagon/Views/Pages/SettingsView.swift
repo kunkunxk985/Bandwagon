@@ -13,8 +13,6 @@ struct SettingsView: View {
     @State private var saving = false
     @AppStorage(MenuBarPreference.key) private var showMenuBar = true
     @ObservedObject private var updateCenter = AppUpdateCenter.shared
-    @State private var manualFallbackDMG: URL?
-    @State private var manualFallbackBusy = false
 
     private var isDirty: Bool { draft != model.settings }
 
@@ -426,32 +424,6 @@ struct SettingsView: View {
                     .font(.system(size: 12, weight: .medium))
             }
 
-            if case .failed = updateCenter.phase {
-                fallbackUpdateActions
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var fallbackUpdateActions: some View {
-        HStack(spacing: 12) {
-            if manualFallbackBusy {
-                ProgressView()
-                    .controlSize(.small)
-            }
-            Spacer()
-            if let dmg = manualFallbackDMG {
-                Button("在访达中显示") {
-                    NSWorkspace.shared.activateFileViewerSelecting([dmg])
-                }
-                .buttonStyle(.bordered)
-            } else if let info = updateCenter.fallbackUpdate {
-                Button(manualFallbackBusy ? "下载中…" : "手动下载安装包") {
-                    downloadFallbackDMG(info)
-                }
-                .buttonStyle(.bordered)
-                .disabled(manualFallbackBusy)
-            }
         }
     }
 
@@ -506,24 +478,6 @@ struct SettingsView: View {
             return Theme.warning
         default:
             return .secondary
-        }
-    }
-
-    private func downloadFallbackDMG(_ info: ReleaseUpdateInfo) {
-        guard !manualFallbackBusy else { return }
-        manualFallbackBusy = true
-        Task {
-            defer { manualFallbackBusy = false }
-            do {
-                let fileURL = try await ReleaseUpdateClient.downloadRelease(
-                    dmgURL: info.dmgDownloadURL,
-                    version: info.version
-                )
-                manualFallbackDMG = fileURL
-                NSWorkspace.shared.activateFileViewerSelecting([fileURL])
-            } catch {
-                // Optional fallback; main error line stays visible.
-            }
         }
     }
 

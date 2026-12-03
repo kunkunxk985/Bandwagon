@@ -18,6 +18,8 @@ final class AppUpdateCenter: ObservableObject {
     }
 
     @Published private(set) var phase: Phase = .idle
+    /// Latest update found; the Settings card reads its version while the
+    /// update downloads and installs.
     @Published private(set) var fallbackUpdate: ReleaseUpdateInfo?
 
     private var job: Task<Void, Never>?
