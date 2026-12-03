@@ -140,6 +140,11 @@ struct SettingsView: View {
             guard newValue != model.settings.syncClientResetWithServer else { return }
             performSave()
         }
+        .onChange(of: draft.autoUpdate) { _, newValue in
+            guard newValue != model.settings.autoUpdate else { return }
+            performSave()
+            AppUpdateCenter.shared.startAutomaticUpdates(enabled: newValue)
+        }
     }
 
     private func blockHeading(_ title: String) -> some View {
@@ -398,6 +403,22 @@ struct SettingsView: View {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
                         .buttonStyle(.bordered)
                 }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 12) {
+                    Text("自动检查并安装更新")
+                        .font(.system(size: 12))
+
+                    Spacer(minLength: 12)
+
+                    Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                }
+                Text("启动后自动检查，发现新版本直接下载安装并重启。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
 
             if case .available(let version, _) = updateCenter.phase {

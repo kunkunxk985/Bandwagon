@@ -22,6 +22,7 @@ final class AppUpdateCenter: ObservableObject {
 
     private var job: Task<Void, Never>?
     private var resetTask: Task<Void, Never>?
+    private var autoTask: Task<Void, Never>?
 
     var isBusy: Bool {
         switch phase {
@@ -29,6 +30,29 @@ final class AppUpdateCenter: ObservableObject {
             return true
         case .idle, .available, .upToDate, .failed:
             return false
+        }
+    }
+
+    /// Starts the automatic update loop: one check shortly after launch,
+    /// then again every few hours while the app runs. A newer release is
+    /// downloaded and installed right away — the app quits and relaunches
+    /// into it — instead of waiting for a tap in Settings. Calling it again
+    /// is a no-op; passing `enabled: false` stops the loop.
+    func startAutomaticUpdates(enabled: Bool) {
+        guard enabled else {
+            autoTask?.cancel()
+            autoTask = nil
+            return
+        }
+        guard autoTask == nil else { return }
+        autoTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(10))
+            while !Task.isCancelled {
+                if !isBusy {
+                    await performCheck(autoInstall: true)
+                }
+                try? await Task.sleep(for: .seconds(6 * 60 * 60))
+            }
         }
     }
 
@@ -61,7 +85,7 @@ final class AppUpdateCenter: ObservableObject {
         }
     }
 
-    private func performCheck() async {
+    private func performCheck(autoInstall: Bool = false) async {
         phase = .checking
         fallbackUpdate = nil
         do {
@@ -72,7 +96,11 @@ final class AppUpdateCenter: ObservableObject {
                 scheduleAutoReset()
             case .updateAvailable(let info):
                 fallbackUpdate = info
-                phase = .available(version: info.version, package: info.dmgDownloadURL)
+                if autoInstall {
+                    await performInstall(package: info.dmgDownloadURL)
+                } else {
+                    phase = .available(version: info.version, package: info.dmgDownloadURL)
+                }
             }
         } catch let error as ReleaseUpdateError {
             phase = .failed(error.localizedDescription)
