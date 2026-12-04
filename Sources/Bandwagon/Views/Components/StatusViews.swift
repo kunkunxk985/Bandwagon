@@ -39,7 +39,7 @@ struct StatusCard: View {
                 .font(.custom(AppFonts.ui, size: 15).weight(.semibold))
             Text(message)
                 .font(Theme.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 460)
             if let action, let actionTitle, !actionTitle.isEmpty {
@@ -81,7 +81,7 @@ struct StatusBanner: View {
                     .lineLimit(1)
                 Text(message)
                     .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
             }

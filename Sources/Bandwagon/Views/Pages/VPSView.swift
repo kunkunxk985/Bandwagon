@@ -13,7 +13,7 @@ struct VPSView: View {
             VStack(alignment: .leading, spacing: 0) {
                 PageHeader(title: "服务器") {
                     if let bwh, bwh.usedBytes != nil {
-                        StatusPill(title: bwh.healthLabel, tint: bwh.healthTint)
+                        StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)
                     }
                 }
                 .pageHeaderInsets()

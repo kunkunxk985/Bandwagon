@@ -67,6 +67,16 @@ extension BWHOverview {
         if lowered == "stopped" { return "已停止" }
         return status
     }
+
+    /// Pill tone matching `healthTint`, so the pill's word uses the darker
+    /// text colour while the dot and wash keep the base colour (F1).
+    var healthTone: PillTone {
+        let status = (self.status ?? "").lowercased()
+        if status.contains("run") { return .success }
+        if status.contains("stop") || status.contains("suspend") { return .danger }
+        if status.isEmpty { return .success }
+        return .warning
+    }
 }
 
 extension TrafficForecast.Verdict {
@@ -94,6 +104,17 @@ extension ClientState {
         case .warn: Theme.warning
         case .off: Theme.danger
         case .idle: .secondary
+        }
+    }
+
+    /// Pill tone matching `swiftColor`, so the pill's word uses the darker
+    /// text colour while the dot and wash keep the base colour (F1).
+    var pillTone: PillTone {
+        switch self {
+        case .online: .success
+        case .warn: .warning
+        case .off: .danger
+        case .idle: .neutral
         }
     }
 }

@@ -64,7 +64,7 @@ struct ConnectionOnboardingView: View {
 
             Text("首次连接")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
 
             HStack(spacing: 8) {
                 ForEach(Step.allCases, id: \.rawValue) { item in
@@ -85,7 +85,7 @@ struct ConnectionOnboardingView: View {
                     .font(.system(size: 20, weight: .semibold))
                 Text(step.subtitle)
                     .font(Theme.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
