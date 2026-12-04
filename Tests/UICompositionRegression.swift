@@ -381,7 +381,7 @@ struct UICompositionRegression {
 
         require(
             components.contains("struct ForecastStrip: View") &&
-            overview.contains("ForecastStrip(forecast: forecast)") &&
+            overview.contains("ForecastStrip(forecast: forecast, onGradient: true)") &&
             vps.contains("ForecastStrip(forecast: forecast)") &&
             !overview.contains("model.overview.budget"),
             "Both quota heroes must state whether the cycle will overrun, from the forecast rather than a dead Budget"
