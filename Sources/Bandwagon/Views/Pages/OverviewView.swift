@@ -300,7 +300,7 @@ private struct TopClientRow: View {
         HStack(spacing: 12) {
             Text("\(rank)")
                 .font(Theme.number(12, weight: .medium))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Theme.tertiaryText)
                 .frame(width: 16, alignment: .trailing)
 
             Text(client.name)

@@ -17,7 +17,7 @@ struct ShellStatusBar: View {
                     .frame(width: 6, height: 6)
                 Text(state.text)
                     .font(Theme.label)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                 Spacer(minLength: 8)
             }

@@ -23,8 +23,8 @@ struct ForecastStrip: View {
                 Spacer(minLength: 10)
 
                 Text(forecast.detail)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
                     .fixedSize()
@@ -117,8 +117,8 @@ struct ForecastTimeline: View {
                 }
                 Text("\(DateFormats.string("M/d", resetDate)) 重置")
             }
-            .font(.system(size: 11.5))
-            .foregroundStyle(.secondary)
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(Theme.secondaryText)
             .monospacedDigit()
             .lineLimit(1)
         }
@@ -169,7 +169,7 @@ struct SummaryTile: View {
                 }
                 Text(title)
                     .font(Theme.label)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
             }
             Text(value)
@@ -247,7 +247,7 @@ struct StatusPill: View {
                 // The tint carries the word too, on a wash of itself: pale in
                 // light mode, dim in dark mode, because the tint colours are
                 // already dynamic. Secondary stays neutral grey text.
-                .foregroundStyle(tint == .secondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(tint))
+                .foregroundStyle(tint == .secondary ? AnyShapeStyle(Theme.secondaryText) : AnyShapeStyle(tint))
                 .lineLimit(1)
         }
         .fixedSize()
@@ -309,7 +309,7 @@ struct InfoCell: View {
                     .frame(width: 14)
             }
             .font(Theme.label)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.secondaryText)
             .labelStyle(.titleAndIcon)
 
             Text(value)
@@ -355,8 +355,8 @@ struct HeroChip: View {
                 .lineLimit(1)
             if let label {
                 Text(label)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
             }
