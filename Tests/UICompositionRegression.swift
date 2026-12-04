@@ -257,10 +257,16 @@ struct UICompositionRegression {
         )
         require(
             modelPresentation.contains("var healthTint: Color") &&
-            overview.contains("StatusPill(title: bwh.healthLabel, tint: bwh.healthTint)") &&
-            vps.contains("bwh.healthTint") &&
+            overview.contains("StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)") &&
+            vps.contains("bwh.healthTone") &&
             !overview.contains("dotColor: ClientState.online.swiftColor"),
             "Server health must come from the panel status on both pages, never a hardcoded green"
+        )
+        require(
+            modelPresentation.contains("var healthTone: PillTone") &&
+            modelPresentation.contains("if status.contains(\"run\") { return .success }") &&
+            modelPresentation.contains("if status.contains(\"stop\") || status.contains(\"suspend\") { return .danger }"),
+            "healthTone must be derived from the panel status string, never hardcoded"
         )
         require(
             overview.contains("InfoCell(") && vps.contains("InfoCell("),
