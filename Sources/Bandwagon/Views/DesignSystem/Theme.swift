@@ -45,15 +45,16 @@ enum Theme {
 
     // MARK: Type
 
-    /// Small secondary label above a value.
-    static let label = Font.system(size: 11.5, weight: .medium)
+    /// Small secondary label above a value. Satoshi (Fontshare, see AppFonts).
+    static let label: Font = .custom(AppFonts.ui, size: 11.5).weight(.medium)
     /// Panel heading.
-    static let heading = Font.system(size: 13, weight: .semibold)
+    static let heading: Font = .custom(AppFonts.ui, size: 13).weight(.semibold)
     /// Body copy and table cells.
-    static let body = Font.system(size: 13)
-    /// Numbers in rows and stat strips.
+    static let body: Font = .custom(AppFonts.ui, size: 13)
+    /// Numbers in rows and stat strips. Clash Display, for figures only;
+    /// tabular figures keep columns aligned.
     static func number(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight).monospacedDigit()
+        .custom(AppFonts.display, size: size).weight(weight).monospacedDigit()
     }
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -146,6 +147,41 @@ struct PanelLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Primary action: one solid blue pill per screen (CTA.gallery formula).
+/// 40pt tall, full pill, white Satoshi label. A screen keeps exactly one;
+/// every other action is an outline pill or a text link.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.custom(AppFonts.ui, size: 14).weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 20)
+            .frame(height: 40)
+            .background(Theme.accent, in: Capsule())
+            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
+    }
+}
+
+/// Secondary action: outline pill, same 40pt height as the primary, so the two
+/// sit on one line without fighting.
+struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.custom(AppFonts.ui, size: 14).weight(.medium))
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 20)
+            .frame(height: 40)
+            .background(Theme.surface, in: Capsule())
+            // Stronger than the panel hairline: an outline button has to read as one.
+            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
     }
 }
 

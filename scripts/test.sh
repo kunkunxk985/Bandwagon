@@ -80,6 +80,26 @@ python3 Tests/http_fixture.py "$OUT/http"
   Tests/SettingsPersistenceRegression.swift -o "$OUT/settings-persistence-regression"
 "$OUT/settings-persistence-regression"
 
+# Full typecheck of every app source. The regression binaries above only cover
+# slices, so a SwiftUI edit no test touches would otherwise fail only on the
+# user's Mac. Typecheck only: no binary, no run.
+# shellcheck disable=SC2207
+ALL_SOURCES=($(find Sources/Bandwagon -name '*.swift' | sort))
+"$SWIFTC" "${ARGS[@]}" -parse-as-library -typecheck "${ALL_SOURCES[@]}"
+
+# fetch-fonts.sh must keep working end to end: download both Fontshare kits
+# into a scratch dir and check the TTFs land with valid TrueType magic bytes.
+# Network is available on CI; a failure here fails the suite loudly instead of
+# shipping an app that silently falls back to the system font.
+bash scripts/fetch-fonts.sh "$OUT/fonts"
+python3 - "$OUT/fonts/Satoshi-Variable.ttf" "$OUT/fonts/ClashDisplay-Variable.ttf" << 'PYEOF'
+import sys
+for path in sys.argv[1:]:
+    with open(path, 'rb') as f:
+        magic = f.read(4)
+    assert magic == b'\x00\x01\x00\x00', f'{path}: not a TrueType font'
+PYEOF
+
 # Credential bridge: wire format, digest pinning, ACL partitions, and the deployed
 # helper's refusal of unsigned callers. This is the chain that keeps stored
 # credentials readable across app re-signing, so it belongs in the default suite.

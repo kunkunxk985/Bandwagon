@@ -36,7 +36,7 @@ struct StatusCard: View {
                 .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
                 .padding(.bottom, 4)
             Text(title)
-                .font(.system(size: 15, weight: .semibold))
+                .font(.custom(AppFonts.ui, size: 15).weight(.semibold))
             Text(message)
                 .font(Theme.body)
                 .foregroundStyle(.secondary)
@@ -44,8 +44,7 @@ struct StatusCard: View {
                 .frame(maxWidth: 460)
             if let action, let actionTitle, !actionTitle.isEmpty {
                 Button(actionTitle, action: action)
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.accent)
+                    .buttonStyle(PrimaryButtonStyle())
                     .padding(.top, 6)
             }
         }

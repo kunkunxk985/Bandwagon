@@ -84,7 +84,7 @@ struct ConnectionOnboardingView: View {
                 Text(step.title)
                     .font(.system(size: 20, weight: .semibold))
                 Text(step.subtitle)
-                    .font(.system(size: 13))
+                    .font(Theme.body)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -123,7 +123,7 @@ struct ConnectionOnboardingView: View {
                 Button("跳过") {
                     Task { await finish(skippedXUI: true) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SecondaryButtonStyle())
                 .disabled(saving)
             }
 
@@ -135,17 +135,13 @@ struct ConnectionOnboardingView: View {
                         step = .xui
                     }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .controlSize(.large)
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(!draft.bwhReady || saving)
             } else {
                 Button(primaryTitle) {
                     Task { await finish(skippedXUI: false) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .controlSize(.large)
+                .buttonStyle(PrimaryButtonStyle())
                 .disabled(saving || !canFinishXUIStep)
             }
         }

@@ -395,11 +395,10 @@ struct SettingsView: View {
                         .controlSize(.small)
                 } else if case .available = updateCenter.phase {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(.borderedProminent)
-                        .tint(Theme.accent)
+                        .buttonStyle(PrimaryButtonStyle())
                 } else {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(.bordered)
+                        .buttonStyle(SecondaryButtonStyle())
                 }
             }
 
