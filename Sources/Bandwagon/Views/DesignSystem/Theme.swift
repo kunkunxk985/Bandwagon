@@ -33,6 +33,13 @@ enum Theme {
     /// Track behind bars and meters; also hover and inset fills.
     static let fill = Color.primary.opacity(0.055)
 
+    /// Small-text greys with real contrast in both modes. System `.secondary`
+    /// / `.tertiary` fall to ≈3.9:1 / ≈2.4:1 in light mode and ≈3.8:1 for
+    /// tertiary in dark mode — too dim for 11–12pt text. These hold ≥4.5:1
+    /// (secondary) and ≥4.3:1 (tertiary) on both surfaces; measured, not guessed.
+    static let secondaryText = dynamic(light: 0x616161, dark: 0xC6C6C6)
+    static let tertiaryText = dynamic(light: 0x737373, dark: 0x9F9F9F)
+
     // MARK: Shape and spacing
 
     static let panelRadius: CGFloat = 12
@@ -115,7 +122,7 @@ struct PanelHeader<Trailing: View>: View {
             if let subtitle {
                 Text(subtitle)
                     .font(Theme.label)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -200,8 +207,8 @@ struct PageHeader<Trailing: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
                         .lineLimit(1)
                         .textSelection(.enabled)
                 }
@@ -282,13 +289,13 @@ struct UsageHero: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("本期已用")
                     .font(Theme.label)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                 Text(used)
                     .font(Theme.number(34))
                     .lineLimit(1)
                 Text("套餐 \(quota)")
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
+                    .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
+                    .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
             }
@@ -314,13 +321,13 @@ private struct UsageHeroMetric: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             Text(value)
                 .font(Theme.number(22))
                 .lineLimit(1)
             Text(detail ?? " ")
                 .font(Theme.label)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Theme.tertiaryText)
                 .monospacedDigit()
                 .lineLimit(1)
         }

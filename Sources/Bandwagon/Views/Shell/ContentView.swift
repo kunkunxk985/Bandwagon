@@ -148,8 +148,8 @@ struct ContentView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.warning)
                     Text(error)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(Theme.secondaryText)
                         .lineLimit(3)
                 }
                 .padding(.horizontal, 12)
@@ -238,8 +238,8 @@ private struct RefreshToolbar: ToolbarContent {
                     // open, and falls back to a date once it is a day old.
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text(ContentView.updatedLabel(fetchedAt, now: context.date))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(model.isStale ? ClientState.warn.swiftColor : Color.secondary)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(model.isStale ? ClientState.warn.swiftColor : Theme.secondaryText)
                             .monospacedDigit()
                     }
                 }
