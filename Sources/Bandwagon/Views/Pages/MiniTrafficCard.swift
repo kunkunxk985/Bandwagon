@@ -101,6 +101,8 @@ struct MiniTrafficCard: View {
                             bar(height: barHeight(bucket.outbound), color: Theme.accent, highlighted: isToday(bucket.day))
                         }
                         .frame(maxWidth: .infinity, alignment: .center)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel("\(dayLabel(bucket.day))，下载 \(TrafficChartData.valueLabel(bucket.inbound))，上传 \(TrafficChartData.valueLabel(bucket.outbound))")
                     }
                 }
                 .frame(height: plotHeight, alignment: .bottom)
@@ -110,6 +112,8 @@ struct MiniTrafficCard: View {
             // without the floor the plot would collapse to nothing.
             .frame(minHeight: 116, maxHeight: .infinity, alignment: .bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { plotHeight = $0 }
+            // The date is already in each bar's VoiceOver label; reading the row
+            // again would announce every date twice.
             HStack(spacing: 6) {
                 ForEach(buckets) { bucket in
                     Text(dayLabel(bucket.day))
@@ -119,6 +123,7 @@ struct MiniTrafficCard: View {
                         .frame(maxWidth: .infinity)
                 }
             }
+            .accessibilityHidden(true)
         }
     }
 

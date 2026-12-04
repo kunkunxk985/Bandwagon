@@ -19,7 +19,7 @@ enum ConnectionFields {
             if showApiKeyHint, !draft.wrappedValue.bwhVeid.isEmpty, draft.wrappedValue.bwhApiKey.isEmpty {
                 Text("填写 API Key 后点保存")
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
             if let inlineSave {
                 inlineSaveButton(
@@ -57,7 +57,7 @@ enum ConnectionFields {
                draft.wrappedValue.xuiUsername.isEmpty || draft.wrappedValue.xuiPassword.isEmpty {
                 Text("填写用户名与密码后点保存")
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
             if let inlineSave {
                 inlineSaveButton(
@@ -74,7 +74,7 @@ enum ConnectionFields {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             TextField(title, text: text)
                 .textFieldStyle(.roundedBorder)
                 .frame(minHeight: 34)
@@ -85,7 +85,7 @@ enum ConnectionFields {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             RomanCredentialField(title, text: text)
                 .frame(minHeight: 34)
         }
@@ -95,7 +95,7 @@ enum ConnectionFields {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             RomanCredentialField(title, text: text, isSecure: true)
                 .frame(minHeight: 34)
         }

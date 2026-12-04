@@ -210,7 +210,7 @@ struct ClientsView: View {
                 .foregroundStyle(.tertiary)
             Text("没有匹配的客户端")
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
         }
         .padding(.vertical, 64)
         .frame(maxWidth: .infinity)
@@ -287,7 +287,7 @@ private struct ClientTableHeader: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Theme.secondaryText)
         .padding(.horizontal, ClientColumns.inset)
         .padding(.vertical, 9)
         .background(Theme.surface)
@@ -342,78 +342,83 @@ struct ClientRow: View {
     @State private var hovered = false
 
     var body: some View {
-        ClientColumnLayout {
-            // Status leads the row, dot and word together, so who is online reads
-            // down one column beside the names.
-            StatusPill(title: client.state.title, tint: client.state.swiftColor, size: ClientRowTypography.size)
+        // A real button, not a tap gesture: the row is keyboard-focusable
+        // and activatable, and VoiceOver reads it as one action (F6).
+        // The copy button inside keeps its own action.
+        Button {
+            model.inspectedClientID = client.id
+        } label: {
+            ClientColumnLayout {
+                // Status leads the row, dot and word together, so who is online reads
+                // down one column beside the names.
+                StatusPill(title: client.state.title, tone: client.state.pillTone, size: ClientRowTypography.size)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                // No initial avatar: a grey circle holding "杜" twice and "C" once
+                // said nothing the name beside it didn't.
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(client.name)
+                        .font(.custom(AppFonts.ui, size: ClientRowTypography.size).weight(.medium))
+                        .lineLimit(1)
+                    if let email = client.email, !email.isEmpty, email != client.name {
+                        Text(email)
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            // No initial avatar: a grey circle holding "杜" twice and "C" once
-            // said nothing the name beside it didn't.
-            VStack(alignment: .leading, spacing: 2) {
-                Text(client.name)
-                    .font(.system(size: ClientRowTypography.size, weight: .medium))
+                Text(client.lastOnlineText())
+                    .font(Theme.number(ClientRowTypography.size, weight: .medium))
+                    .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.swiftColor) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
-                if let email = client.email, !email.isEmpty, email != client.name {
-                    Text(email)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                usageLine
+
+                Text(client.quotaLabel)
+                    .font(Theme.number(ClientRowTypography.size, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .frame(width: CGFloat(ClientColumnShare.quotaFigureWidth), alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help("配额上限")
+
+                Button {
+                    let text = client.email ?? client.name
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                        copied = false
+                    }
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
+                        .frame(width: CGFloat(ClientColumnShare.copy.minimum), height: 28)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .help(copied ? "已复制" : "复制邮箱")
+                // Every row carries the same icon, so VoiceOver announced nineteen
+                // identical "拷贝" buttons. Name the client in the label.
+                .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
+                .opacity(hovered || copied ? 1 : 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-
-            Text(client.lastOnlineText())
-                .font(Theme.number(ClientRowTypography.size, weight: .medium))
-                .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.swiftColor) : AnyShapeStyle(.secondary))
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            usageLine
-
-            Text(client.quotaLabel)
-                .font(Theme.number(ClientRowTypography.size, weight: .medium))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .frame(width: CGFloat(ClientColumnShare.quotaFigureWidth), alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help("配额上限")
-
-            Button {
-                let text = client.email ?? client.name
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-                copied = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-                    copied = false
-                }
-            } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
-                    .frame(width: CGFloat(ClientColumnShare.copy.minimum), height: 24)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(copied ? "已复制" : "复制邮箱")
-            // Every row carries the same icon, so VoiceOver announced nineteen
-            // identical "拷贝" buttons. Name the client in the label.
-            .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
-            .opacity(hovered || copied ? 1 : 0)
+            .padding(.horizontal, ClientColumns.inset)
+            .padding(.vertical, 11)
+            .background(hovered ? Theme.fill.opacity(0.6) : Color.clear)
+            .contentShape(Rectangle())
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, ClientColumns.inset)
-        .padding(.vertical, 11)
-        .background(hovered ? Theme.fill.opacity(0.6) : Color.clear)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
         .onHover { hovering in
             hovered = hovering
         }
-        // The copy button keeps its own tap; anywhere else opens the detail sheet.
-        .onTapGesture { model.inspectedClientID = client.id }
-        .accessibilityAction(named: "查看详情") { model.inspectedClientID = client.id }
         .help("查看详情与管理")
     }
 

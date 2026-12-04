@@ -6,6 +6,10 @@ import SwiftUI
 struct ForecastStrip: View {
     var forecast: TrafficForecast
     var showsTimeline = true
+    /// True when the strip sits on the hero's altitude gradient: text uses
+    /// the gradient foreground and the wash turns neutral, so the strip
+    /// stays readable on saturated blue in both modes.
+    var onGradient = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -15,28 +19,28 @@ struct ForecastStrip: View {
                     .foregroundStyle(forecast.verdict.tint)
 
                 Text(forecast.headline)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(.primary)
+                    .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
+                    .foregroundStyle(onGradient ? Theme.altitudeHeroText : Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
 
                 Spacer(minLength: 10)
 
                 Text(forecast.detail)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.secondaryText)
+                    .font(.custom(AppFonts.ui, size: 12).weight(.medium))
+                    .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
                     .fixedSize()
             }
             if showsTimeline {
-                ForecastTimeline(forecast: forecast)
+                ForecastTimeline(forecast: forecast, onGradient: onGradient)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, showsTimeline ? 11 : 9)
         .background(
-            forecast.verdict.tint.opacity(0.07),
+            onGradient ? Color.primary.opacity(0.10) : forecast.verdict.tint.opacity(0.07),
             in: RoundedRectangle(cornerRadius: Theme.controlRadius + 1, style: .continuous)
         )
         .accessibilityElement(children: .combine)
@@ -51,6 +55,10 @@ struct ForecastStrip: View {
 struct ForecastTimeline: View {
     var forecast: TrafficForecast
     var now: Date = Date()
+    /// True on the hero gradient: all text uses the gradient foreground.
+    /// The verdict colour survives in the line and icon, and the words
+    /// themselves still say "用尽", so the meaning is not colour-only.
+    var onGradient = false
 
     private var runsOut: Bool { forecast.daysUntilExhausted < forecast.daysLeft }
     private var exhaustFraction: Double {
@@ -109,7 +117,7 @@ struct ForecastTimeline: View {
                 Spacer(minLength: 8)
                 if runsOut {
                     Text("约 \(DateFormats.string("M/d", exhaustDate)) 用尽 · 空档 \(TrafficForecast.dayText(forecast.daysLeft - forecast.daysUntilExhausted))")
-                        .foregroundStyle(Theme.danger)
+                        .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.danger)
                         .padding(.trailing, 14)
                 } else if leftoverAtReset > 0 {
                     Text("重置时约剩 \(TrafficChartData.valueLabel(leftoverAtReset))")
@@ -117,8 +125,8 @@ struct ForecastTimeline: View {
                 }
                 Text("\(DateFormats.string("M/d", resetDate)) 重置")
             }
-            .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(Theme.secondaryText)
+            .font(.custom(AppFonts.ui, size: 11.5).weight(.medium))
+            .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
             .monospacedDigit()
             .lineLimit(1)
         }
@@ -227,12 +235,41 @@ enum UsageRing {
     }
 }
 
+/// Semantic tone of a `StatusPill`. The dot and wash use the base colour;
+/// the word uses the matching darker text colour from `Theme`, because the
+/// base colours read at 2.9–4.0:1 as 12pt text on their own pale wash in
+/// light mode (F1). Callers pass the tone, never a raw colour, so the word
+/// can never drift from its background again.
+enum PillTone {
+    case success, warning, danger, accent, neutral
+
+    var color: Color {
+        switch self {
+        case .success: Theme.success
+        case .warning: Theme.warning
+        case .danger: Theme.danger
+        case .accent: Theme.accent
+        case .neutral: .secondary
+        }
+    }
+
+    var textColor: Color {
+        switch self {
+        case .success: Theme.pillSuccessText
+        case .warning: Theme.pillWarningText
+        case .danger: Theme.pillDangerText
+        case .accent: Theme.pillAccentText
+        case .neutral: Theme.secondaryText
+        }
+    }
+}
+
 /// State label: a coloured dot and the state in words, so status is never colour
 /// alone. Quiet by design — a filled capsule on every row was the loudest thing
 /// on the page.
 struct StatusPill: View {
     var title: String
-    var tint: Color
+    var tone: PillTone
     /// Point size of the word. The clients table passes the shared row size;
     /// other screens keep this quieter default.
     var size: CGFloat = 12
@@ -240,20 +277,17 @@ struct StatusPill: View {
     var body: some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(tint)
+                .fill(tone.color)
                 .frame(width: 6, height: 6)
             Text(title)
                 .font(.custom(AppFonts.ui, size: size).weight(.medium))
-                // The tint carries the word too, on a wash of itself: pale in
-                // light mode, dim in dark mode, because the tint colours are
-                // already dynamic. Secondary stays neutral grey text.
-                .foregroundStyle(tint == .secondary ? AnyShapeStyle(Theme.secondaryText) : AnyShapeStyle(tint))
+                .foregroundStyle(tone.textColor)
                 .lineLimit(1)
         }
         .fixedSize()
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(tint.opacity(0.13), in: Capsule())
+        .background(tone.color.opacity(0.13), in: Capsule())
     }
 }
 
@@ -313,7 +347,7 @@ struct InfoCell: View {
             .labelStyle(.titleAndIcon)
 
             Text(value)
-                .font(.system(size: 13.5, weight: .medium))
+                .font(.custom(AppFonts.ui, size: 13.5).weight(.medium))
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -349,13 +383,13 @@ struct HeroChip: View {
                     .foregroundStyle(.secondary)
             }
             Text(value)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
                 .foregroundStyle(valueColor)
                 .monospacedDigit()
                 .lineLimit(1)
             if let label {
                 Text(label)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
                     .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)

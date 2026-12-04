@@ -92,7 +92,7 @@ struct MenuBarPanel: View {
                 TimelineView(.periodic(from: .now, by: 30)) { context in
                     Text(ContentView.updatedLabel(fetchedAt, now: context.date))
                         .font(.system(size: 11.5))
-                        .foregroundStyle(model.isStale ? ClientState.warn.swiftColor : Color.secondary)
+                        .foregroundStyle(model.isStale ? ClientState.warn.swiftColor : Theme.secondaryText)
                         .monospacedDigit()
                 }
             }
@@ -138,7 +138,7 @@ struct MenuBarPanel: View {
                             .font(Theme.number(20))
                         Text("套餐 \(ByteFormat.string(bwh.quotaBytes)) · \(ByteFormat.daysLeft(resetAt: bwh.resetAt))后重置")
                             .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.secondaryText)
                             .monospacedDigit()
                             .lineLimit(1)
                     }
@@ -162,13 +162,13 @@ struct MenuBarPanel: View {
         } else if !model.settings.bwhReady {
             Text("尚未配置 Bandwagon")
                 .font(.system(size: 12.5))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
         } else {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text("正在读取…")
                     .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
         }
     }
@@ -182,7 +182,7 @@ struct MenuBarPanel: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text("客户端")
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .padding(.horizontal, 14)
                     .padding(.top, 9)
                     .padding(.bottom, 3)
@@ -227,7 +227,7 @@ struct MenuBarPanel: View {
                 .foregroundStyle(Theme.warning)
             Text(message)
                 .font(.system(size: 11.5))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -262,7 +262,7 @@ private struct PanelItemRow: View {
                 Spacer(minLength: 8)
                 Text(detail)
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
             }

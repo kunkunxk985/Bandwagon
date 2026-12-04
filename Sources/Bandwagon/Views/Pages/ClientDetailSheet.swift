@@ -99,7 +99,7 @@ struct ClientDetailSheet: View {
                         .controlSize(.small)
                     Text("正在提交到面板…")
                         .font(.system(size: 12))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                 }
                 Spacer()
                 Button("完成") { dismiss() }
@@ -124,12 +124,12 @@ struct ClientDetailSheet: View {
                     .lineLimit(1)
                 Text(subtitle(client))
                     .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                     .textSelection(.enabled)
             }
             Spacer(minLength: 12)
-            StatusPill(title: client.state.title, tint: client.state.swiftColor)
+            StatusPill(title: client.state.title, tone: client.state.pillTone)
         }
     }
 
@@ -155,14 +155,14 @@ struct ClientDetailSheet: View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             Text(value)
                 .font(Theme.number(19))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(detail ?? " ")
                 .font(Theme.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
                 .monospacedDigit()
                 .lineLimit(1)
         }
@@ -180,7 +180,7 @@ struct ClientDetailSheet: View {
             case .unavailable(let reason):
                 Text(reason)
                     .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             case .ready(let links):
                 let current = links.first { $0.format == linkFormat } ?? links[0]
@@ -201,7 +201,7 @@ struct ClientDetailSheet: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(current.format.hint)
                             .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.secondaryText)
                         Text(url)
                             .font(.system(size: 12, design: .monospaced))
                             .textSelection(.enabled)
@@ -301,7 +301,7 @@ struct ClientDetailSheet: View {
                 if let detail {
                     Text(detail)
                         .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -317,7 +317,7 @@ struct ClientDetailSheet: View {
                 GridRow {
                     Text("配额")
                         .font(Theme.label)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                     HStack(spacing: 8) {
                         TextField("配额", value: $form.quotaGB, format: .number.precision(.fractionLength(0...2)))
                             .textFieldStyle(.roundedBorder)
@@ -326,7 +326,7 @@ struct ClientDetailSheet: View {
                             .multilineTextAlignment(.trailing)
                         Text("GB")
                             .font(.system(size: 12.5))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Theme.secondaryText)
                         Toggle("不限", isOn: $form.unlimited)
                             .toggleStyle(.checkbox)
                             .padding(.leading, 6)
@@ -335,7 +335,7 @@ struct ClientDetailSheet: View {
                 GridRow {
                     Text("到期")
                         .font(Theme.label)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.secondaryText)
                     HStack(spacing: 8) {
                         DatePicker("到期日", selection: $form.expiry, displayedComponents: .date)
                             .labelsHidden()
@@ -350,7 +350,7 @@ struct ClientDetailSheet: View {
             if let days = client.delayedStartDays {
                 Text("当前设置为「首次使用后 \(days) 天到期」。只改配额不会影响它；改到期日会替换它。")
                     .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
@@ -524,7 +524,7 @@ struct ClientDetailSheet: View {
         VStack(spacing: 12) {
             Text("这个客户端已不在面板的列表中。")
                 .font(Theme.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             Button("完成") { dismiss() }
                 .keyboardShortcut(.defaultAction)
         }

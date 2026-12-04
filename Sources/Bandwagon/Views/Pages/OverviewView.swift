@@ -55,7 +55,7 @@ struct OverviewView: View {
         HStack(spacing: 18) {
             if let bwh = model.overview.bwh, bwh.usedBytes != nil {
                 // Status carries colour *and* text, so health is never colour-only.
-                StatusPill(title: bwh.healthLabel, tint: bwh.healthTint)
+                StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)
             }
             if let xui = model.overview.xui,
                let online = xui.onlineCount, let clients = xui.clientCount {
@@ -117,7 +117,9 @@ struct OverviewView: View {
 
     private var heroCard: some View {
         let progress = (model.overview.bwh?.usedPercent ?? 0) / 100
-        return Panel(padding: 24) {
+        // 24, not the standard 20: the hero is the one card that earns extra
+        // air, and it is also the one card on the altitude gradient (5.0).
+        return Panel(padding: 24, background: AnyShapeStyle(Theme.altitudeHero)) {
             VStack(alignment: .leading, spacing: 20) {
                 UsageHero(
                     progress: progress,
@@ -127,10 +129,11 @@ struct OverviewView: View {
                     remaining: ByteFormat.string(remaining),
                     reset: ByteFormat.daysLeft(resetAt: model.overview.bwh?.resetAt),
                     resetDate: ByteFormat.resetDate(model.overview.bwh?.resetAt),
-                    tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict)
+                    tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict),
+                    onGradient: true
                 )
                 if let forecast = model.forecast {
-                    ForecastStrip(forecast: forecast)
+                    ForecastStrip(forecast: forecast, onGradient: true)
                 }
             }
         }
@@ -297,63 +300,70 @@ private struct TopClientRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text("\(rank)")
-                .font(Theme.number(12, weight: .medium))
-                .foregroundStyle(Theme.tertiaryText)
-                .frame(width: 16, alignment: .trailing)
+        // A real button, not a tap gesture: the row is keyboard-focusable
+        // and activatable, and VoiceOver reads it as one action (F6).
+        // The copy button inside keeps its own action.
+        Button {
+            model.inspectedClientID = client.id
+        } label: {
+            HStack(spacing: 12) {
+                Text("\(rank)")
+                    .font(Theme.number(12, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .frame(width: 16, alignment: .trailing)
 
-            Text(client.name)
-                .font(.system(size: 13, weight: .medium))
-                .lineLimit(1)
-                .layoutPriority(1)
+                Text(client.name)
+                    .font(.custom(AppFonts.ui, size: 13).weight(.medium))
+                    .lineLimit(1)
+                    .layoutPriority(1)
 
-            Spacer(minLength: 8)
+                Spacer(minLength: 8)
 
-            StatusPill(title: client.state.title, tint: client.state.swiftColor)
-                // Tinted pills are wider than the old dot-and-word ones.
-                .frame(width: 60, alignment: .leading)
+                StatusPill(title: client.state.title, tone: client.state.pillTone)
+                    // Tinted pills are wider than the old dot-and-word ones.
+                    .frame(width: 60, alignment: .leading)
 
-            // Single accent colour: the state beside the name already carries risk,
-            // so colouring the bars too only added noise to the first screen.
-            UsageBar(value: fraction, tint: Theme.accent)
-                .frame(minWidth: 36, maxWidth: 64)
+                // Single accent colour: the state beside the name already carries risk,
+                // so colouring the bars too only added noise to the first screen.
+                UsageBar(value: fraction, tint: Theme.accent)
+                    .frame(minWidth: 36, maxWidth: 64)
 
-            Text(ByteFormat.string(client.used))
-                .font(Theme.number(13))
-                .frame(minWidth: 64, alignment: .trailing)
+                Text(ByteFormat.string(client.used))
+                    .font(Theme.number(13))
+                    .frame(minWidth: 64, alignment: .trailing)
 
-            Button {
-                let text = client.email ?? client.name
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(text, forType: .string)
-                copied = true
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
-                    copied = false
+                Button {
+                    let text = client.email ?? client.name
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(text, forType: .string)
+                    copied = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                        copied = false
+                    }
+                } label: {
+                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
+                        // 28×28 hit area (macOS default); the glyph stays 11pt.
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
-            } label: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .help(copied ? "已复制" : "复制邮箱")
+                // Name the client so this button is distinguishable from the seven
+                // others on the card when read by VoiceOver.
+                .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
+                .opacity(hovered || copied ? 1 : 0)
             }
-            .buttonStyle(.plain)
-            .help(copied ? "已复制" : "复制邮箱")
-            // Name the client so this button is distinguishable from the seven
-            // others on the card when read by VoiceOver.
-            .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
-            .opacity(hovered || copied ? 1 : 0)
+            .padding(.leading, 16)
+            .padding(.trailing, 14)
+            .padding(.vertical, 9)
+            .background(hovered ? Theme.fill.opacity(0.6) : Color.clear)
+            .contentShape(Rectangle())
         }
-        .padding(.leading, 16)
-        .padding(.trailing, 14)
-        .padding(.vertical, 9)
-        .background(hovered ? Theme.fill.opacity(0.6) : Color.clear)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
         .onHover { hovering in
             hovered = hovering
         }
-        .onTapGesture { model.inspectedClientID = client.id }
-        .accessibilityAction(named: "查看详情") { model.inspectedClientID = client.id }
     }
 }

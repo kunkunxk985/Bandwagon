@@ -120,13 +120,7 @@ struct TrafficHistoryChart: View {
                     yStart: .value("基线", 0),
                     yEnd: .value("下载", Double(bucket.inbound))
                 )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Theme.series2.opacity(0.14), Theme.series2.opacity(0.0)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(Theme.altitudeArea)
                 .interpolationMethod(.linear)
 
                 AreaMark(
@@ -134,13 +128,7 @@ struct TrafficHistoryChart: View {
                     yStart: .value("基线", 0),
                     yEnd: .value("上传", Double(bucket.outbound))
                 )
-                .foregroundStyle(
-                    LinearGradient(
-                        colors: [Theme.accent.opacity(0.10), Theme.accent.opacity(0.0)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .foregroundStyle(Theme.altitudeArea)
                 .interpolationMethod(.linear)
             }
 
@@ -192,8 +180,8 @@ struct TrafficHistoryChart: View {
                 if let bytes = value.as(Double.self) {
                     AxisValueLabel {
                         Text(TrafficChartData.axisLabel(bytes))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(.secondary)
+                            .font(.custom(AppFonts.ui, size: 11).weight(.medium))
+                            .foregroundStyle(Theme.secondaryText)
                             .monospacedDigit()
                     }
                 }
@@ -247,6 +235,21 @@ struct TrafficHistoryChart: View {
         .padding(.trailing, 10)
         .frame(height: 300)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: range)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(chartAccessibilityLabel)
+    }
+
+    /// Plain-language summary of the plotted range, so the chart is usable
+    /// without seeing it. The focus card below still carries the hovered day.
+    private var chartAccessibilityLabel: String {
+        let span: String
+        switch range {
+        case .day: span = "过去 24 小时"
+        case .week: span = "近 7 天"
+        case .month: span = "近 30 天"
+        case .all: span = "全部时间"
+        }
+        return "\(span)流量趋势，下载共 \(TrafficChartData.valueLabel(summary.inboundTotal))，上传共 \(TrafficChartData.valueLabel(summary.outboundTotal))，\(averageTitle) \(TrafficChartData.valueLabel(perBucketAverage))"
     }
 
 
@@ -275,8 +278,8 @@ struct TrafficHistoryChart: View {
             ForEach(xAxisDates, id: \.self) { date in
                 if let x = proxy.position(forX: date) {
                     Text(axisDate(date))
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
+                        .font(.custom(AppFonts.ui, size: 11).weight(.medium))
+                        .foregroundStyle(Theme.secondaryText)
                         .monospacedDigit()
                         .position(
                             x: min(max(frame.origin.x + x, 24), geometry.size.width),
@@ -350,7 +353,7 @@ private struct FocusCard: View {
             HStack(spacing: 8) {
                 Text(title)
                     .font(Theme.label)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                 Text(detail)
                     .font(Theme.number(13, weight: .semibold))
             }
@@ -390,7 +393,7 @@ private struct TrafficMetric: View {
                 }
                 Text(title)
                     .font(Theme.label)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
             }
             Text(value)
@@ -419,7 +422,7 @@ private struct TrafficLegendValue: View {
             .frame(width: 14, height: 4)
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
             Text(value)
                 .font(Theme.number(13))
         }

@@ -148,7 +148,7 @@ struct SettingsView: View {
     private func blockHeading(_ title: String) -> some View {
         Text(title)
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Theme.secondaryText)
             .textCase(.none)
             .padding(.top, 6)
             .padding(.leading, 2)
@@ -163,7 +163,7 @@ struct SettingsView: View {
             Spacer(minLength: 8)
             Text("⌘S")
                 .font(.system(size: 12, weight: .medium).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.secondaryText)
         }
         .padding(14)
         .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
@@ -246,7 +246,7 @@ struct SettingsView: View {
                     if !hideStatusPill {
                         StatusPill(
                             title: configured ? "已配置" : "未配置",
-                            tint: configured ? Theme.success : .secondary
+                            tone: configured ? .success : .neutral
                         )
                     }
 
@@ -415,7 +415,7 @@ struct SettingsView: View {
                 }
                 Text("启动后自动检查，发现新版本直接下载安装并重启。")
                     .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Theme.secondaryText)
             }
 
             if let version = foundUpdateVersion {
