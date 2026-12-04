@@ -27,6 +27,12 @@ BIN="$(swift build -c release --disable-sandbox --show-bin-path)/Bandwagon"
 
 rm -rf "$PACKAGING_DIR"
 mkdir -p "$STAGE/Contents/MacOS" "$STAGE/Contents/Resources"
+# Bundled UI fonts (Fontshare, ITF Free Font License). The files are downloaded
+# at packaging time, never committed — see scripts/fetch-fonts.sh.
+bash "$ROOT/scripts/fetch-fonts.sh" "$PACKAGING_DIR/fonts"
+mkdir -p "$STAGE/Contents/Resources/Fonts"
+cp "$PACKAGING_DIR/fonts/Satoshi-Variable.ttf" "$PACKAGING_DIR/fonts/ClashDisplay-Variable.ttf" "$STAGE/Contents/Resources/Fonts/"
+cp "$PACKAGING_DIR/fonts/FFL-Satoshi.txt" "$PACKAGING_DIR/fonts/FFL-ClashDisplay.txt" "$STAGE/Contents/Resources/Fonts/"
 cp "$BIN" "$STAGE/Contents/MacOS/Bandwagon"
 chmod +x "$STAGE/Contents/MacOS/Bandwagon"
 printf 'APPL????' > "$STAGE/Contents/PkgInfo"
@@ -89,6 +95,8 @@ else
 fi
 [[ -f "$STAGE/Contents/Resources/AppIcon.icns" ]] || { printf 'AppIcon.icns missing\n' >&2; exit 1; }
 [[ -f "$STAGE/Contents/Resources/BandwagonCredentialBridge" ]] || { printf 'Embedded BandwagonCredentialBridge missing\n' >&2; exit 1; }
+[[ -f "$STAGE/Contents/Resources/Fonts/Satoshi-Variable.ttf" ]] || { printf 'Satoshi-Variable.ttf missing\n' >&2; exit 1; }
+[[ -f "$STAGE/Contents/Resources/Fonts/ClashDisplay-Variable.ttf" ]] || { printf 'ClashDisplay-Variable.ttf missing\n' >&2; exit 1; }
 rm -rf "$APP"
 mv "$STAGE" "$APP"
 if [[ "$CI_RELEASE" == 1 ]]; then
