@@ -411,8 +411,8 @@ struct UICompositionRegression {
         )
         require(
             components.contains("struct ForecastTimeline: View") &&
-            components.contains("ForecastTimeline(forecast: forecast)") &&
-            overview.contains("ForecastStrip(forecast: forecast)") &&
+            components.contains("ForecastTimeline(forecast: forecast, onGradient: onGradient)") &&
+            overview.contains("ForecastStrip(forecast: forecast, onGradient: true)") &&
             vps.contains("ForecastStrip(forecast: forecast)"),
             "The forecast must be drawn as a today-to-reset timeline under its sentence on both quota heroes"
         )
@@ -526,7 +526,7 @@ struct UICompositionRegression {
             clients.contains("enum ClientRowTypography") &&
             clients.contains("static let size: CGFloat = 13") &&
             clients.contains("size: ClientRowTypography.size") &&
-            clients.contains(".font(.system(size: ClientRowTypography.size, weight: .medium))") &&
+            clients.contains(".font(.custom(AppFonts.ui, size: ClientRowTypography.size).weight(.medium))") &&
             clients.contains("Theme.number(ClientRowTypography.size, weight: .medium)") &&
             !clients.contains("Theme.number(12") &&
             !clients.contains("Theme.number(13)") &&
@@ -586,7 +586,7 @@ struct UICompositionRegression {
 
         // Batch 1: tinted status pills, pill buttons, bundled fonts, bottom status bar.
         require(
-            components.contains("tint.opacity(0.13)") &&
+            components.contains("tone.color.opacity(0.13)") &&
             components.contains("in: Capsule()") &&
             components.contains(".custom(AppFonts.ui, size: size)"),
             "Status pills must be tinted capsules: a wash of the state colour, dot and word together"
