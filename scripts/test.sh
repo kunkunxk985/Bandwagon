@@ -5,6 +5,10 @@ cd "$ROOT_DIR"
 # shellcheck source=xcode-env.sh
 source "$ROOT_DIR/scripts/xcode-env.sh"
 xcode_env
+# Hardcoded colours outside Theme.swift: the token system is the only source
+# of literal colours. Runs first so a violation fails fast; invoked through
+# bash on purpose, so it does not depend on the script's own exec bit.
+bash scripts/lint-no-hardcoded-colors.sh
 SWIFTC="$(xcrun --find swiftc)"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
@@ -69,6 +73,30 @@ python3 Tests/http_fixture.py "$OUT/http"
   Sources/Bandwagon/Views/Pages/ClientColumnShare.swift \
   Tests/ClientColumnRegression.swift -o "$OUT/client-column-regression"
 "$OUT/client-column-regression"
+
+# Rules that used to live as prose in Docs/ (contrast baseline, script exec
+# bits, build-config pins, onboarding guards, keyboard/tap targets). Each
+# test reads the code it locks, so the Docs no longer have to restate it.
+"$SWIFTC" "${ARGS[@]}" -parse-as-library \
+  Tests/ContrastRegression.swift -o "$OUT/contrast-regression"
+"$OUT/contrast-regression"
+
+"$SWIFTC" "${ARGS[@]}" -parse-as-library \
+  Tests/ExecBitRegression.swift -o "$OUT/exec-bit-regression"
+"$OUT/exec-bit-regression"
+
+"$SWIFTC" "${ARGS[@]}" -parse-as-library \
+  Tests/BuildConfigRegression.swift -o "$OUT/build-config-regression"
+"$OUT/build-config-regression"
+
+"$SWIFTC" "${ARGS[@]}" -parse-as-library \
+  Tests/OnboardingRegression.swift -o "$OUT/onboarding-regression"
+"$OUT/onboarding-regression"
+
+"$SWIFTC" "${ARGS[@]}" -parse-as-library \
+  Sources/Bandwagon/Views/Pages/ClientColumnShare.swift \
+  Tests/InteractionRegression.swift -o "$OUT/interaction-regression"
+"$OUT/interaction-regression"
 
 "$SWIFTC" "${ARGS[@]}" -parse-as-library \
   Sources/Bandwagon/Services/ReleaseUpdateClient.swift \
