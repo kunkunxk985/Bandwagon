@@ -257,10 +257,16 @@ struct UICompositionRegression {
         )
         require(
             modelPresentation.contains("var healthTint: Color") &&
-            overview.contains("StatusPill(title: bwh.healthLabel, tint: bwh.healthTint)") &&
-            vps.contains("bwh.healthTint") &&
+            overview.contains("StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)") &&
+            vps.contains("bwh.healthTone") &&
             !overview.contains("dotColor: ClientState.online.swiftColor"),
             "Server health must come from the panel status on both pages, never a hardcoded green"
+        )
+        require(
+            modelPresentation.contains("var healthTone: PillTone") &&
+            modelPresentation.contains("if status.contains(\"run\") { return .success }") &&
+            modelPresentation.contains("if status.contains(\"stop\") || status.contains(\"suspend\") { return .danger }"),
+            "healthTone must be derived from the panel status string, never hardcoded"
         )
         require(
             overview.contains("InfoCell(") && vps.contains("InfoCell("),
@@ -375,7 +381,7 @@ struct UICompositionRegression {
 
         require(
             components.contains("struct ForecastStrip: View") &&
-            overview.contains("ForecastStrip(forecast: forecast)") &&
+            overview.contains("ForecastStrip(forecast: forecast, onGradient: true)") &&
             vps.contains("ForecastStrip(forecast: forecast)") &&
             !overview.contains("model.overview.budget"),
             "Both quota heroes must state whether the cycle will overrun, from the forecast rather than a dead Budget"
@@ -405,8 +411,8 @@ struct UICompositionRegression {
         )
         require(
             components.contains("struct ForecastTimeline: View") &&
-            components.contains("ForecastTimeline(forecast: forecast)") &&
-            overview.contains("ForecastStrip(forecast: forecast)") &&
+            components.contains("ForecastTimeline(forecast: forecast, onGradient: onGradient)") &&
+            overview.contains("ForecastStrip(forecast: forecast, onGradient: true)") &&
             vps.contains("ForecastStrip(forecast: forecast)"),
             "The forecast must be drawn as a today-to-reset timeline under its sentence on both quota heroes"
         )
@@ -520,7 +526,7 @@ struct UICompositionRegression {
             clients.contains("enum ClientRowTypography") &&
             clients.contains("static let size: CGFloat = 13") &&
             clients.contains("size: ClientRowTypography.size") &&
-            clients.contains(".font(.system(size: ClientRowTypography.size, weight: .medium))") &&
+            clients.contains(".font(.custom(AppFonts.ui, size: ClientRowTypography.size).weight(.medium))") &&
             clients.contains("Theme.number(ClientRowTypography.size, weight: .medium)") &&
             !clients.contains("Theme.number(12") &&
             !clients.contains("Theme.number(13)") &&
@@ -580,7 +586,7 @@ struct UICompositionRegression {
 
         // Batch 1: tinted status pills, pill buttons, bundled fonts, bottom status bar.
         require(
-            components.contains("tint.opacity(0.13)") &&
+            components.contains("tone.color.opacity(0.13)") &&
             components.contains("in: Capsule()") &&
             components.contains(".custom(AppFonts.ui, size: size)"),
             "Status pills must be tinted capsules: a wash of the state colour, dot and word together"

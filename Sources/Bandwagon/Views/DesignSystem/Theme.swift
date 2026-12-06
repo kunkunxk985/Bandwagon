@@ -22,6 +22,23 @@ enum Theme {
     static let warning = dynamic(light: 0xC97A0A, dark: 0xF0A73A)
     static let danger = dynamic(light: 0xD93B3B, dark: 0xF26B6B)
 
+    /// Button fill for `PrimaryButtonStyle`. The accent is too light in dark
+    /// mode for white text (3.19:1); this deeper blue holds 5.87:1 there,
+    /// and the light value keeps the 4.75:1 the accent already has. The
+    /// accent itself is unchanged — as text it passes in both modes.
+    static let accentFill = dynamic(light: 0x2F6BEB, dark: 0x2B5BD7)
+
+    /// Darker text variants of the status colours, for the word in
+    /// `StatusPill`. The base colours read at 2.9–4.0:1 as 12pt text on
+    /// their own pale wash in light mode, so the pill's word uses these
+    /// (≥5:1 on the wash, measured). In dark mode the base colours already
+    /// pass (≥4.8:1) except accent (4.45:1), lightened slightly here.
+    /// The dot and wash keep the base colour.
+    static let pillSuccessText = dynamic(light: 0x157347, dark: 0x3DC47E)
+    static let pillWarningText = dynamic(light: 0x8A5A00, dark: 0xF0A73A)
+    static let pillDangerText = dynamic(light: 0xB3261E, dark: 0xF26B6B)
+    static let pillAccentText = dynamic(light: 0x1F56C9, dark: 0x7FA8F8)
+
     /// Window canvas behind the panels.
     static let canvas = dynamic(light: 0xF5F6F8, dark: 0x131416)
     /// Panel fill.
@@ -39,6 +56,45 @@ enum Theme {
     /// (secondary) and ≥4.3:1 (tertiary) on both surfaces; measured, not guessed.
     static let secondaryText = dynamic(light: 0x616161, dark: 0xC6C6C6)
     static let tertiaryText = dynamic(light: 0x737373, dark: 0x9F9F9F)
+
+    // MARK: Altitude gradients (5.0)
+
+    /// The four stops of the hero gradient: Cruising in light mode, Low
+    /// Orbit in dark mode. 180° vertical, stops at 0/33/67/100% (Yasir
+    /// "one climb, ten skies"). Only these two sets are tokenised for 5.0;
+    /// the other eight stay in the plan as spares.
+    private static let altitudeHeroStops: [(light: UInt32, dark: UInt32)] = [
+        (0x64C5FC, 0x1C458E),
+        (0x59BEFD, 0x113B7D),
+        (0x4B9EF4, 0x102C6A),
+        (0x3A86EB, 0x0E235E),
+    ]
+
+    /// Full-strength hero gradient for the overview card background.
+    static let altitudeHero = LinearGradient(
+        stops: altitudeHeroStops.enumerated().map { index, stop in
+            .init(color: dynamic(light: stop.light, dark: stop.dark), location: Double(index) / 3)
+        },
+        startPoint: .top, endPoint: .bottom
+    )
+
+    /// Area fill for the traffic chart: the same gradient fading 0.25 → 0.
+    /// The lines keep series2/accent so the two directions stay distinct.
+    static let altitudeArea = LinearGradient(
+        stops: altitudeHeroStops.enumerated().map { index, stop in
+            .init(color: dynamic(light: stop.light, dark: stop.dark).opacity(0.25 * (1 - Double(index) / 3)), location: Double(index) / 3)
+        },
+        startPoint: .top, endPoint: .bottom
+    )
+
+    /// Text on the hero gradient: dark ink in light mode (worst stop 5.08:1),
+    /// white in dark mode (worst stop 9.17:1). Threshold from the plan:
+    /// L ≤ 0.18 white, L ≥ 0.22 ink — no altitude stop falls in between.
+    static let altitudeHeroText = dynamic(light: 0x131416, dark: 0xFFFFFF)
+
+    /// Ring track on the hero gradient. The normal `fill` (primary 5.5%) is
+    /// too faint on a saturated blue; 14% reads in both modes.
+    static let altitudeHeroTrack = Color.primary.opacity(0.14)
 
     // MARK: Shape and spacing
 
@@ -86,7 +142,13 @@ private extension NSColor {
 /// The one container. A flat surface with a hairline border; nothing glows, nothing
 /// floats. Pages compose panels rather than nesting cards inside cards.
 struct Panel<Content: View>: View {
+    /// Standard panel padding is 20. The hero keeps 24 (documented at its
+    /// call site); 0 is only for full-bleed row cards whose dividers run
+    /// edge to edge.
     var padding: CGFloat = 20
+    /// Override the panel fill — the overview hero uses the altitude
+    /// gradient. Everything else keeps the flat surface.
+    var background: AnyShapeStyle = AnyShapeStyle(Theme.surface)
     /// Stretch the surface itself to the row height. The frame has to sit inside,
     /// before the background: applied from outside it would only grow transparent
     /// space. Only worth setting when the content can absorb the extra height.
@@ -100,7 +162,7 @@ struct Panel<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+            .background(background, in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
                     .strokeBorder(Theme.border, lineWidth: 1)
@@ -169,7 +231,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             .foregroundStyle(.white)
             .padding(.horizontal, 20)
             .frame(height: 40)
-            .background(Theme.accent, in: Capsule())
+            .background(Theme.accentFill, in: Capsule())
             .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
     }
 }
@@ -203,11 +265,11 @@ struct PageHeader<Trailing: View>: View {
         HStack(alignment: .lastTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.custom(AppFonts.ui, size: 24).weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
                         .foregroundStyle(Theme.secondaryText)
                         .lineLimit(1)
                         .textSelection(.enabled)
@@ -249,6 +311,9 @@ struct RingMeter: View {
     /// Keeps the accent while the quota is comfortable, then adopts the warning and
     /// critical colours so the hero answers "am I near the limit?" at a glance.
     var tint: Color = Theme.accent
+    /// Track behind the arc. The hero passes the stronger gradient track;
+    /// everywhere else the quiet fill is right.
+    var track: Color = Theme.fill
     var size: CGFloat = 112
     var lineWidth: CGFloat = 9
     var labelSize: CGFloat = 24
@@ -256,7 +321,7 @@ struct RingMeter: View {
     var body: some View {
         ZStack {
             Circle()
-                .stroke(Theme.fill, lineWidth: lineWidth)
+                .stroke(track, lineWidth: lineWidth)
             Circle()
                 .trim(from: 0, to: min(1, max(0, progress)))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
@@ -281,21 +346,25 @@ struct UsageHero: View {
     var reset: String
     var resetDate: String? = nil
     var tint: Color = Theme.accent
+    /// True on the overview card, which sits on the altitude gradient: labels
+    /// use the gradient foreground and the ring gets the stronger track.
+    /// False everywhere else (VPS hero), where the flat surface rules apply.
+    var onGradient = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
-            RingMeter(progress: progress, label: percentage, tint: tint)
+            RingMeter(progress: progress, label: percentage, tint: tint, track: onGradient ? Theme.altitudeHeroTrack : Theme.fill)
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("本期已用")
                     .font(Theme.label)
-                    .foregroundStyle(Theme.secondaryText)
+                    .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
                 Text(used)
                     .font(Theme.number(34))
                     .lineLimit(1)
                 Text("套餐 \(quota)")
                     .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
-                    .foregroundStyle(Theme.secondaryText)
+                    .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
             }
@@ -304,9 +373,9 @@ struct UsageHero: View {
             Spacer(minLength: 16)
 
             HStack(spacing: 0) {
-                UsageHeroMetric(title: "剩余", value: remaining)
+                UsageHeroMetric(title: "剩余", value: remaining, onGradient: onGradient)
                 StatDivider(height: 40)
-                UsageHeroMetric(title: "距重置", value: reset, detail: resetDate)
+                UsageHeroMetric(title: "距重置", value: reset, detail: resetDate, onGradient: onGradient)
             }
         }
     }
@@ -316,18 +385,19 @@ private struct UsageHeroMetric: View {
     let title: String
     let value: String
     var detail: String? = nil
+    var onGradient = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(Theme.secondaryText)
+                .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
             Text(value)
                 .font(Theme.number(22))
                 .lineLimit(1)
             Text(detail ?? " ")
                 .font(Theme.label)
-                .foregroundStyle(Theme.tertiaryText)
+                .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.tertiaryText)
                 .monospacedDigit()
                 .lineLimit(1)
         }

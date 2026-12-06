@@ -36,7 +36,8 @@ enum ClientColumnShare {
     /// column; the ∞ stays on the leading edge.
     static let quota = Column(floor: quotaFigureWidth, minimum: quotaFigureWidth, weight: 0.85)
     /// The copy control stays a fixed slot. It does not absorb spare width.
-    static let copy = Column(floor: 24, minimum: 24, weight: 0)
+    /// 28pt: the macOS default hit area, so the copy button is 28x28 (F6).
+    static let copy = Column(floor: 28, minimum: 28, weight: 0)
 
     static let columns: [Column] = [status, name, lastOnline, usage, quota, copy]
 
