@@ -132,6 +132,15 @@ struct OverviewView: View {
                 if let forecast = model.forecast {
                     ForecastStrip(forecast: forecast)
                 }
+                if let fetchedAt = model.overview.fetchedAt {
+                    // Ticks, so the age stays honest while the window sits open.
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(ContentView.updatedLabel(fetchedAt, now: context.date))
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.secondaryText)
+                            .monospacedDigit()
+                    }
+                }
             }
         }
     }
