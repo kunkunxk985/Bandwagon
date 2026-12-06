@@ -1,37 +1,20 @@
 # 决策与约定
 
-已定下来的取舍、改 UI 的流程，以及踩过的坑。标「测试锁定」的条目由回归测试锁定，文字只留指针；其余是判断，改之前先确认。
+以下条目由回归测试或脚本锁定，文字只留指针。
 
-## 界面决策（已定，改之前先确认）
+## 界面（测试锁定）
 
-- **视觉方向是「精致数据面板」**（2026-10-16 选定）：中性画布 + 白色面板 + 1px 细边框，不用毛玻璃、渐变、阴影；层级靠字号。曾比较过「原生 macOS 质感」与「保留玻璃风格精修」，均未采用。
-- **菜单栏下拉例外，用系统原生玻璃**（2026-10-18）：它属于菜单栏这层系统界面，和 Wi-Fi、控制中心的面板并排出现，所以不画自己的背景，让系统的液态玻璃透出来，布局也照原生面板：灰色小节标题、圆形图标徽章、内缩分隔线、底部菜单式行。主窗口仍是数据面板风格。
-- **用量主环的颜色跟着超额预测走**：测试锁定（`Tests/UICompositionRegression.swift` 主环取色断言）。原因：28% 的蓝环配一条「18 天后用尽」的红色提示，自相矛盾。
-- **客户端页的进度条按风险着色（绿 / 琥珀 / 红），总览的「用量最高」条是单一品牌蓝**。两页不一致是有意为之：总览用来概览，客户端页是要定位问题的列表，扫一眼找出红/橙行更重要。2026-09-29 确认保持。阈值口径由 `Tests/UsagePolicyRegression.swift` 锁定。
-- **总览中间两栏等宽等高**，等高靠「图表随行高伸展」实现，不是把卡片拉高——拉高会在卡内留下空白，试过并被否掉（`Tests/UICompositionRegression.swift` 有卡片伸展断言）。
-- **客户端行不放首字头像，状态列放在名字前面**：头像不带信息（两人都显示「杜」），还把名字整体右推。状态（圆点 + 文字）放在第一列，宽窗口下不必从名字横跨整个窗口去找在线/离线；不用单独的圆点，那样状态只靠颜色表达。列顺序由 `Tests/ClientColumnRegression.swift` 锁定。
-- **应用图标是「用量环」**（2026-10-18 选定）：品牌蓝底 + 白色 250° 圆弧，和应用里的用量环同一个形象，16px 也认得出。比较过车轮仪表、B + 进度环、服务器机架。侧栏标志 `BrandMark` 用同样比例绘制（见 `packaging/MakeIcon.swift`）。
-- **客户端排序靠点表头**：测试锁定（`Tests/UICompositionRegression.swift`：表头排序断言，无排序菜单）。
-- **超额预测画成细线时间轴**（2026-10-18 选定）：2px 细线，三个圆点标今天、预计用尽、重置，用尽到重置之间画红色虚线。试过 6px 实心条，太重、抢主环的视线；「每天一格」和「纯文字」两个方案也比较过。结构由 `Tests/UICompositionRegression.swift` 锁定。
-- **不追求填满留白**。`DESIGN.md` 把留白、克制、避免信息过密列为设计价值；「更紧凑 / 更满」是需要论证的改动，不是默认的改进。曾有一轮把留白当缺陷去填，结果整体观感变差、全部回退。
+- 用量主环取色跟预测：`Tests/UICompositionRegression.swift`。
+- 客户端进度条风险着色阈值：`Tests/UsagePolicyRegression.swift`。
+- 总览中间两栏等高（图表随行高伸展）：`Tests/UICompositionRegression.swift`。
+- 客户端列顺序：`Tests/ClientColumnRegression.swift`。
+- 点表头排序（无排序菜单）：`Tests/UICompositionRegression.swift`。
+- 超额预测时间轴结构：`Tests/UICompositionRegression.swift`。
 
-## 改 UI 的流程
+## 流程与工程（测试 / 脚本锁定）
 
-1. **先量再改**。尺寸用像素扫描量，不要目测——目测会被元素内部的文字边缘带偏。用 `python3 scripts/measure-screenshot.py shot.png --row <y>`（或 `--column <x>`）；扫描行要选在只有背景的位置（卡片的内边距处），否则卡内文字边缘会被当成卡片边界。量宽度用卡片顶部内边距那一行，量高度用左右内边距那一列。
-2. **改完必须看实机截图**。有改动只看代码就宣布完成，实际没生效（例如在卡片外层加 frame 撑不出背景）。截图方法见 README（`BANDWAGON_SNAPSHOT_DIR`），不需要屏幕录制权限。
-3. **审美取舍先问**，不替使用者决定。
-
-## 工程约定
-
-- **工程自包含**，不引用仓库外任何东西（凭据辅助程序的安装位置除外）。`Tests/BuildConfigRegression.swift` 锁定 Package.swift 无外部依赖。
-- **凭据只走辅助程序**。主程序不直接碰钥匙串；`Tests/SecurityRegression.swift` 锁定只有辅助程序能碰钥匙串，摘要锁定见该测试。
-- **3X-UI 写操作不在真实面板上试**，除非使用者明确同意；用 `Tests/http_fixture.py` 的 v3 夹具（`Tests/HTTPRegression.swift` 逐字节校验请求体）。面板升级后先对照上游源码重新核对接口。
-- **必须用 macOS 26 SDK 的产物标记构建**（`Package.swift` 的 `-platform_version … 15.0 … 27.0`，原因见该文件注释；`Tests/BuildConfigRegression.swift` 锁定钉子存在）。**升级 Xcode 大版本后要同步改这里的 `27.0`。**
-
-## 踩过的坑
-
-- **重新打包后要 `pkill -9 -x Bandwagon` 并等两三秒再 `open`**。普通 `pkill` 加短等待时旧进程可能还在，而打包脚本已经换掉了 `.app`，`open` 会复用旧进程：应用在跑、主线程空闲，但**没有任何窗口**。看起来像布局死循环，其实是打包流程问题。
-- **窗口被其他应用完全遮住时，`screencapture -l` 会返回空白帧**，而辅助功能树内容完整，容易误判成「页面渲染空白」。
-- **把窗口高度设到接近屏幕高度会让窗口进入原生全屏**，之后通过辅助功能设置尺寸和位置全部「返回成功但被忽略」。需要检查并清除 `AXFullScreen`。
-- **`grep "\.env"` 会误报** `ProcessInfo.processInfo.environment` 和 SwiftUI 的 `.environment(model)`，要看具体命中行。
-- **`open --env` 不会把环境变量传给应用**（macOS 26 实测）。`DevSnapshot` 的正确用法见 `Sources/Bandwagon/Views/Shell/DevSnapshot.swift` 的文档注释。
+- 尺寸用像素扫描量：`scripts/measure-screenshot.py`。
+- 工程自包含、无外部依赖：`Tests/BuildConfigRegression.swift`。
+- 凭据只走辅助程序：`Tests/SecurityRegression.swift`。
+- 3X-UI 写操作夹具与请求体校验：`Tests/http_fixture.py`、`Tests/HTTPRegression.swift`。
+- macOS 26 SDK 产物标记（`-platform_version … 27.0`）：`Tests/BuildConfigRegression.swift`。
