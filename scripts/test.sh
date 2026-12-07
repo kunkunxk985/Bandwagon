@@ -12,7 +12,7 @@ bash scripts/lint-no-hardcoded-colors.sh
 SWIFTC="$(xcrun --find swiftc)"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-ARGS=(-swift-version 6 -sdk "$SDKROOT" -target arm64-apple-macosx15.0)
+ARGS=(-swift-version 6 -sdk "$SDKROOT" -target arm64-apple-macosx26.0)
 # @Observable is an external macro. SwiftPM injects the plugin path itself, but a
 # bare swiftc invocation does not, and fails with "ObservationMacros ... malformed
 # response" on every file that uses it. Point at the toolchain's plugin directory.

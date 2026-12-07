@@ -117,9 +117,20 @@ struct OverviewView: View {
 
     private var heroCard: some View {
         let progress = (model.overview.bwh?.usedPercent ?? 0) / 100
+        // The hero is the one glass surface in the app (macOS 26 Liquid Glass).
+        // The altitude gradient stays as the brand layer, but it now sits
+        // *behind* the glass instead of being the panel fill, so the material
+        // picks up the brand colour and refracts it. Regular, not clear: the
+        // hero is text-heavy and regular keeps the figures legible. No glass
+        // anywhere else — tables, charts and rows stay flat panels, and the
+        // toolbar, menu bar panel and sheets already get the system glass for
+        // free on macOS 26. No hairline border either: the glass draws its own
+        // edge. The VPS hero stays a flat Panel on purpose: one signature.
         // 24, not the standard 20: the hero is the one card that earns extra
         // air, and it is also the one card on the altitude gradient (5.0).
-        return Panel(padding: 24, background: AnyShapeStyle(Theme.altitudeHero)) {
+        let shape = RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
+        return ZStack {
+            shape.fill(Theme.altitudeHero)
             VStack(alignment: .leading, spacing: 20) {
                 UsageHero(
                     progress: progress,
@@ -136,6 +147,9 @@ struct OverviewView: View {
                     ForecastStrip(forecast: forecast, onGradient: true)
                 }
             }
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassEffect(.regular, in: shape)
         }
     }
 
