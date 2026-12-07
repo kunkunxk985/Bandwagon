@@ -9,10 +9,14 @@ xcode_env
 # of literal colours. Runs first so a violation fails fast; invoked through
 # bash on purpose, so it does not depend on the script's own exec bit.
 bash scripts/lint-no-hardcoded-colors.sh
+# Duplicate `let`/`var` in one Swift scope: the Linux VM has no Swift
+# compiler, so this is invisible until CI fails (PR #38). Pure Python,
+# so it also runs on the VM before push.
+python3 scripts/check-swift-redeclarations.py
 SWIFTC="$(xcrun --find swiftc)"
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
-ARGS=(-swift-version 6 -sdk "$SDKROOT" -target arm64-apple-macosx15.0)
+ARGS=(-swift-version 6 -sdk "$SDKROOT" -target arm64-apple-macosx26.0)
 # @Observable is an external macro. SwiftPM injects the plugin path itself, but a
 # bare swiftc invocation does not, and fails with "ObservationMacros ... malformed
 # response" on every file that uses it. Point at the toolchain's plugin directory.

@@ -630,6 +630,15 @@ struct UICompositionRegression {
             "The top-client pill must not be squeezed into the old 52pt slot once it carries a tinted background"
         )
         require(
+            overview.contains(".glassEffect(.regular") &&
+            overview.contains("Theme.altitudeHero") &&
+            !overview.contains(".glassEffect(.clear") &&
+            !clients.contains("glassEffect") &&
+            !vps.contains("glassEffect") &&
+            !trafficChart.contains("glassEffect"),
+            "Liquid Glass belongs on the overview hero only, regular variant over the altitude gradient; client rows, the VPS page and charts stay flat"
+        )
+        require(
             packageApp.contains("fetch-fonts.sh") &&
             packageApp.contains("Contents/Resources/Fonts") &&
             packageApp.contains("Satoshi-Variable.ttf missing") &&
@@ -638,7 +647,7 @@ struct UICompositionRegression {
             "Packaging must fetch the Fontshare kits at build time and copy them into the app bundle, failing loudly if a font is missing"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, and the shell status bar")
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, hero glass, and the shell status bar")
     }
 
     private static func source(_ path: String) throws -> String {
