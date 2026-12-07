@@ -125,7 +125,7 @@ struct OverviewView: View {
         // anywhere else — tables, charts and rows stay flat panels, and the
         // toolbar, menu bar panel and sheets already get the system glass for
         // free on macOS 26. No hairline border either: the glass draws its own
-        // edge. The VPS hero stays a flat Panel on purpose: one signature.
+        // edge. The server hero stays a flat Panel on purpose: one signature.
         // 24, not the standard 20: the hero is the one card that earns extra
         // air, and it is also the one card on the altitude gradient (5.0).
         let shape = RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
