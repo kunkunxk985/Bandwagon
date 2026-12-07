@@ -11,10 +11,13 @@
 # What it catches: type errors in the test files themselves (PR #38:
 # a duplicate `let trafficChart` in UICompositionRegression.swift) and
 # assertion failures in those 10 tests (PR #38 again: an OverviewView
-# comment tripping a string assertion). What it does NOT catch: anything
-# in the other 9 tests (they bundle AppKit/SwiftUI/Security/Darwin
-# sources), and the full Sources/ typecheck. CI on macos-26 remains the
-# only full gate; this is a pre-push filter, not a replacement.
+# comment tripping a string assertion), plus a bad Package.swift manifest
+# (5.1.0 release failed 26s in because the floor went to .macOS(.v26)
+# while swift-tools-version stayed at 6.0; `v26` needs PackageDescription
+# 6.2). What it does NOT catch: anything in the other 9 tests (they bundle
+# AppKit/SwiftUI/Security/Darwin sources), and the full Sources/ typecheck.
+# CI on macos-26 remains the only full gate; this is a pre-push filter,
+# not a replacement.
 #
 # Toolchain: ~/workspace/swift (Swift 6.2, installed 2026-12-07).
 # Override with SWIFTC=/path/to/swiftc.
@@ -22,6 +25,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 SWIFTC="${SWIFTC:-$ROOT_DIR/../swift/usr/bin/swiftc}"
+SWIFT="${SWIFT:-$ROOT_DIR/../swift/usr/bin/swift}"
 if [[ ! -x "$SWIFTC" ]]; then
   echo "test-linux.sh: no Swift toolchain at $SWIFTC" >&2
   echo "Install it first (see ~/workspace/swift, Swift 6.2 for Ubuntu 24.04)," >&2
@@ -30,6 +34,17 @@ if [[ ! -x "$SWIFTC" ]]; then
 fi
 echo "Using swiftc: $SWIFTC"
 "$SWIFTC" --version | head -1
+
+# Manifest check: evaluate Package.swift the way `swift build` does.
+# CI never reads the manifest (test.sh compiles files directly), so a
+# tools-version/platform mismatch only surfaced in the release workflow.
+echo "--- manifest"
+if "$SWIFT" package dump-package > /dev/null; then
+  echo "PASS manifest"
+else
+  echo "FAIL manifest"
+  exit 1
+fi
 OUT=$(mktemp -d)
 trap 'rm -rf "$OUT"' EXIT
 ARGS=(-swift-version 6 -parse-as-library)
