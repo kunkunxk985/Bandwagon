@@ -629,7 +629,6 @@ struct UICompositionRegression {
             !overview.contains(".frame(width: 52"),
             "The top-client pill must not be squeezed into the old 52pt slot once it carries a tinted background"
         )
-        let trafficChart = try source("Sources/Bandwagon/Views/Pages/TrafficHistoryChart.swift")
         require(
             overview.contains(".glassEffect(.regular") &&
             overview.contains("Theme.altitudeHero") &&
