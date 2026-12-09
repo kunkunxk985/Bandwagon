@@ -82,7 +82,7 @@ struct MiniTrafficCard: View {
                 .foregroundStyle(Theme.secondaryText)
                 .lineLimit(1)
             Text(TrafficChartData.valueLabel(value))
-                .font(Theme.number(12.5, weight: .medium))
+                .font(Theme.figure(12.5, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
         }
@@ -117,7 +117,7 @@ struct MiniTrafficCard: View {
             HStack(spacing: 6) {
                 ForEach(buckets) { bucket in
                     Text(dayLabel(bucket.day))
-                        .font(.system(size: 11, weight: isToday(bucket.day) ? .semibold : .medium))
+                        .font(Theme.ui(11, weight: isToday(bucket.day) ? .semibold : .medium))
                         .foregroundStyle(isToday(bucket.day) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Theme.secondaryText))
                         .monospacedDigit()
                         .frame(maxWidth: .infinity)
@@ -149,7 +149,7 @@ struct MiniTrafficCard: View {
                 .font(Theme.label)
                 .foregroundStyle(Theme.secondaryText)
             Text(value)
-                .font(Theme.number(12.5, weight: .medium))
+                .font(Theme.figure(12.5, weight: .medium))
         }
     }
 

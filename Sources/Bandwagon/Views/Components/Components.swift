@@ -20,7 +20,7 @@ struct ForecastStrip: View {
                     .foregroundStyle(forecast.verdict.tint)
 
                 Text(forecast.headline)
-                    .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
+                    .font(Theme.ui(12.5, weight: .medium))
                     .foregroundStyle(onGradient ? Theme.altitudeHeroText : Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -28,7 +28,7 @@ struct ForecastStrip: View {
                 Spacer(minLength: 10)
 
                 Text(forecast.detail)
-                    .font(.custom(AppFonts.ui, size: 12).weight(.medium))
+                    .font(Theme.ui(12, weight: .medium))
                     .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -129,7 +129,7 @@ struct ForecastTimeline: View {
                 }
                 Text("\(DateFormats.string("M/d", resetDate)) 重置")
             }
-            .font(.custom(AppFonts.ui, size: 11.5).weight(.medium))
+            .font(Theme.label)
             .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
             .monospacedDigit()
             .lineLimit(1)
@@ -284,7 +284,7 @@ struct StatusPill: View {
                 .fill(tone.color)
                 .frame(width: 6, height: 6)
             Text(title)
-                .font(.custom(AppFonts.ui, size: size).weight(.medium))
+                .font(Theme.ui(size, weight: .medium))
                 .foregroundStyle(tone.textColor)
                 .lineLimit(1)
         }
@@ -351,8 +351,7 @@ struct InfoCell: View {
             .labelStyle(.titleAndIcon)
 
             Text(value)
-                .font(.custom(AppFonts.ui, size: 13.5).weight(.medium))
-                .monospacedDigit()
+                .font(Theme.figure(13, weight: .medium))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
                 .textSelection(.enabled)
@@ -387,13 +386,13 @@ struct HeroChip: View {
                     .foregroundStyle(.secondary)
             }
             Text(value)
-                .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
+                .font(Theme.ui(12.5, weight: .medium))
                 .foregroundStyle(valueColor)
                 .monospacedDigit()
                 .lineLimit(1)
             if let label {
                 Text(label)
-                    .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
+                    .font(Theme.ui(12.5, weight: .medium))
                     .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)

@@ -165,7 +165,7 @@ struct UICompositionRegression {
             primaryNav != nil && sidebarSpacer != nil && pinnedSettings != nil &&
             primaryNav!.upperBound < sidebarSpacer!.lowerBound &&
             sidebarSpacer!.upperBound < pinnedSettings!.lowerBound &&
-            contentView.contains(".font(.system(size: 14, weight: tab == item ? .semibold : .regular))") &&
+            contentView.contains("Theme.ui(14, weight: tab == item ? .semibold : .regular)") &&
             contentView.contains(".padding(.vertical, 10)") &&
             contentView.contains("VStack(spacing: 4)") &&
             contentView.contains(".padding(.bottom, 26)"),
@@ -526,10 +526,9 @@ struct UICompositionRegression {
             clients.contains("enum ClientRowTypography") &&
             clients.contains("static let size: CGFloat = 13") &&
             clients.contains("size: ClientRowTypography.size") &&
-            clients.contains(".font(.custom(AppFonts.ui, size: ClientRowTypography.size).weight(.medium))") &&
-            clients.contains("Theme.number(ClientRowTypography.size, weight: .medium)") &&
-            !clients.contains("Theme.number(12") &&
-            !clients.contains("Theme.number(13)") &&
+            clients.contains("Theme.ui(ClientRowTypography.size, weight: .medium)") &&
+            clients.contains("Theme.figure(ClientRowTypography.size, weight: .medium)") &&
+            !clients.contains("Theme.number(1") &&
             !clients.contains(".font(.system(size: 11, weight: .semibold))") &&
             !clients.contains(".font(.system(size: 12, weight: .medium))"),
             "Status, name, last online, usage figures, and quota share one 13pt row size"
@@ -588,7 +587,7 @@ struct UICompositionRegression {
         require(
             components.contains("tone.color.opacity(0.13)") &&
             components.contains("in: Capsule()") &&
-            components.contains(".custom(AppFonts.ui, size: size)"),
+            components.contains("Theme.ui(size, weight: .medium)"),
             "Status pills must be tinted capsules: a wash of the state colour, dot and word together"
         )
         require(
@@ -607,13 +606,34 @@ struct UICompositionRegression {
         require(
             theme.contains(".custom(AppFonts.ui, size: 11.5)") &&
             theme.contains(".custom(AppFonts.ui, size: 13)") &&
+            theme.contains("static func ui(") &&
+            theme.contains("static func figure(") &&
+            theme.contains("static func number(") &&
             theme.contains(".custom(AppFonts.display, size: size)") &&
             theme.contains(".monospacedDigit()") &&
             app.contains("AppFonts.register()") &&
             appFonts.contains("\"Satoshi Variable\"") &&
             appFonts.contains("\"Clash Display Variable\"") &&
             appFonts.contains("CTFontManagerRegisterFontsForURL"),
-            "UI text must render in Satoshi and large numbers in Clash Display with tabular figures, registered at launch"
+            "UI text must render in Satoshi through Theme tokens and hero numbers (20pt and up) in Clash Display, with inline figures in tabular Satoshi, registered at launch"
+        )
+        // Batch A (font system): Clash Display is the hero face only — no
+        // Theme.number call may pass a teen size anywhere in the app. The
+        // ring meter is the one indirection: it branches on labelSize.
+        require(
+            !clients.contains("Theme.number(1") &&
+            !overview.contains("Theme.number(1") &&
+            !miniTraffic.contains("Theme.number(1") &&
+            !trafficChart.contains("Theme.number(1") &&
+            !detail.contains("Theme.number(1") &&
+            !components.contains("Theme.number(1") &&
+            theme.contains("labelSize >= 20 ? Theme.number(labelSize) : Theme.figure(labelSize)"),
+            "Theme.number is Clash Display for hero figures (20pt and up) only; smaller figures use Theme.figure"
+        )
+        let systemFontText = try systemFontTextUsages()
+        require(
+            systemFontText.isEmpty,
+            "UI text must use Theme tokens, not .font(.system(: \(systemFontText.joined(separator: ", "))"
         )
         require(
             contentView.contains("ShellStatusBar()") &&
@@ -647,11 +667,38 @@ struct UICompositionRegression {
             "Packaging must fetch the Fontshare kits at build time and copy them into the app bundle, failing loudly if a font is missing"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, hero glass, and the shell status bar")
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, and the shell status bar")
     }
 
     private static func source(_ path: String) throws -> String {
         try String(contentsOfFile: path, encoding: .utf8)
+    }
+
+    /// Every `.font(.system(` still standing under Sources/Bandwagon/Views,
+    /// minus the three documented exceptions: the menu-bar panel (a
+    /// system-level popover where SF is the native face), SF Symbol glyph
+    /// sizing (the `.font` on an `Image(systemName:)` sizes the symbol, not
+    /// text), and the subscription URL, which is data set in the system
+    /// monospace design because the app bundles no mono face.
+    private static func systemFontTextUsages() throws -> [String] {
+        let views = URL(fileURLWithPath: "Sources/Bandwagon/Views")
+        guard let enumerator = FileManager.default.enumerator(at: views, includingPropertiesForKeys: nil) else {
+            return ["could not enumerate Sources/Bandwagon/Views"]
+        }
+        var hits: [String] = []
+        for case let url as URL in enumerator where url.pathExtension == "swift" {
+            let marker = "Sources/Bandwagon/Views/"
+            let relative = url.path.components(separatedBy: marker).last ?? url.lastPathComponent
+            if relative == "Shell/MenuBarPanel.swift" { continue }
+            let lines = try String(contentsOf: url, encoding: .utf8).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains(".font(.system(") {
+                let previous = lines[..<index].last { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? ""
+                if previous.contains("Image(systemName:") { continue }
+                if line.contains("design: .monospaced") { continue }
+                hits.append("\(relative):\(index + 1)")
+            }
+        }
+        return hits
     }
 
     private static func occurrences(of needle: String, in haystack: String) -> Int {

@@ -36,7 +36,7 @@ struct StatusCard: View {
                 .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
                 .padding(.bottom, 4)
             Text(title)
-                .font(.custom(AppFonts.ui, size: 15).weight(.semibold))
+                .font(Theme.ui(15, weight: .semibold))
             Text(message)
                 .font(Theme.body)
                 .foregroundStyle(Theme.secondaryText)
@@ -76,11 +76,11 @@ struct StatusBanner: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .font(Theme.ui(12.5, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(message)
-                    .font(.system(size: 11.5))
+                    .font(Theme.ui(11.5))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -91,7 +91,7 @@ struct StatusBanner: View {
             if let action, let actionTitle, !actionTitle.isEmpty {
                 Button(actionTitle, action: action)
                     .buttonStyle(.borderless)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(Theme.ui(12, weight: .medium))
                     .foregroundStyle(Theme.accent)
             }
         }

@@ -147,7 +147,7 @@ struct SettingsView: View {
 
     private func blockHeading(_ title: String) -> some View {
         Text(title)
-            .font(.system(size: 12, weight: .semibold))
+            .font(Theme.ui(12, weight: .semibold))
             .foregroundStyle(Theme.secondaryText)
             .textCase(.none)
             .padding(.top, 6)
@@ -159,10 +159,10 @@ struct SettingsView: View {
             Image(systemName: "pencil.circle.fill")
                 .foregroundStyle(Theme.accent)
             Text("有未保存的更改")
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, weight: .medium))
             Spacer(minLength: 8)
             Text("⌘S")
-                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                .font(Theme.ui(12, weight: .medium).monospacedDigit())
                 .foregroundStyle(Theme.secondaryText)
         }
         .padding(14)
@@ -179,7 +179,7 @@ struct SettingsView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Theme.warning)
             Text("设置未能写入 settings.json，请检查 ~/Library/Application Support/Bandwagon/ 权限后重试")
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, weight: .medium))
             Spacer(minLength: 8)
         }
         .padding(14)
@@ -192,7 +192,7 @@ struct SettingsView: View {
             Image(systemName: "checkmark.circle.fill")
                 .foregroundStyle(Theme.success)
             Text("已保存")
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, weight: .medium))
             Spacer(minLength: 8)
         }
         .padding(14)
@@ -238,7 +238,7 @@ struct SettingsView: View {
                     SettingsIcon(systemName: icon)
 
                     Text(title)
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(Theme.ui(14, weight: .semibold))
                         .foregroundStyle(.primary)
 
                     Spacer()
@@ -285,7 +285,7 @@ struct SettingsView: View {
             SettingsIcon(systemName: "arrow.triangle.2.circlepath")
 
             Text("自动刷新")
-                .font(.system(size: 14, weight: .semibold))
+                .font(Theme.ui(14, weight: .semibold))
 
             Spacer(minLength: 12)
 
@@ -306,7 +306,7 @@ struct SettingsView: View {
             SettingsIcon(systemName: "circle.lefthalf.filled")
 
             Text("外观")
-                .font(.system(size: 14, weight: .semibold))
+                .font(Theme.ui(14, weight: .semibold))
 
             Spacer(minLength: 12)
 
@@ -346,7 +346,7 @@ struct SettingsView: View {
             SettingsIcon(systemName: "menubar.rectangle")
 
             Text("菜单栏")
-                .font(.system(size: 14, weight: .semibold))
+                .font(Theme.ui(14, weight: .semibold))
 
             Spacer(minLength: 12)
 
@@ -363,7 +363,7 @@ struct SettingsView: View {
             SettingsIcon(systemName: "clock.arrow.2.circlepath")
 
             Text("流量重置与服务器同步")
-                .font(.system(size: 14, weight: .semibold))
+                .font(Theme.ui(14, weight: .semibold))
 
             Spacer(minLength: 12)
 
@@ -380,10 +380,10 @@ struct SettingsView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("软件更新")
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(Theme.ui(14, weight: .semibold))
                     if let updateStatusText {
                         Text(updateStatusText)
-                            .font(.system(size: 12))
+                            .font(Theme.ui(12))
                             .foregroundStyle(updateStatusColor)
                     }
                 }
@@ -405,7 +405,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 12) {
                     Text("自动检查并安装更新")
-                        .font(.system(size: 12))
+                        .font(Theme.ui(12))
 
                     Spacer(minLength: 12)
 
@@ -414,13 +414,13 @@ struct SettingsView: View {
                         .toggleStyle(.switch)
                 }
                 Text("启动后自动检查，发现新版本直接下载安装并重启。")
-                    .font(.system(size: 11))
+                    .font(Theme.ui(11))
                     .foregroundStyle(Theme.secondaryText)
             }
 
             if let version = foundUpdateVersion {
                 Text("新版本 \(version)")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(Theme.ui(12, weight: .medium))
             }
 
         }
@@ -496,7 +496,7 @@ struct SettingsView: View {
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(Theme.warning)
             Text(message)
-                .font(.system(size: 13))
+                .font(Theme.body)
                 .foregroundStyle(.primary)
                 .lineLimit(3)
             Spacer()

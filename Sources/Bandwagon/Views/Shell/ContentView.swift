@@ -127,7 +127,7 @@ struct ContentView: View {
             HStack(spacing: 9) {
                 BrandMark(size: 24)
                 Text("Bandwagon")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(Theme.ui(14, weight: .semibold))
             }
             .padding(.horizontal, 18)
             .padding(.top, 16)
@@ -148,7 +148,7 @@ struct ContentView: View {
                         .font(.system(size: 11))
                         .foregroundStyle(Theme.warning)
                     Text(error)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(Theme.label)
                         .foregroundStyle(Theme.secondaryText)
                         .lineLimit(3)
                 }
@@ -202,7 +202,7 @@ private struct SidebarButton: View {
                     .foregroundStyle(tab == item ? Theme.accent : Color.secondary)
                     .frame(width: 20)
                 Text(item.title)
-                    .font(.system(size: 14, weight: tab == item ? .semibold : .regular))
+                    .font(Theme.ui(14, weight: tab == item ? .semibold : .regular))
                     .foregroundStyle(.primary)
                 Spacer()
             }
@@ -238,7 +238,7 @@ private struct RefreshToolbar: ToolbarContent {
                     // open, and falls back to a date once it is a day old.
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         Text(ContentView.updatedLabel(fetchedAt, now: context.date))
-                            .font(.system(size: 11.5, weight: .medium))
+                            .font(Theme.label)
                             .foregroundStyle(model.isStale ? ClientState.warn.swiftColor : Theme.secondaryText)
                             .monospacedDigit()
                     }
