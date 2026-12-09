@@ -7,8 +7,9 @@ struct ForecastStrip: View {
     var forecast: TrafficForecast
     var showsTimeline = true
     /// True when the strip sits on the hero's altitude gradient: text uses
-    /// the gradient foreground and the wash turns neutral, so the strip
-    /// stays readable on saturated blue in both modes.
+    /// the gradient foreground, and the strip carries no wash or inset of
+    /// its own — the hero's hairline above it does the separating, so the
+    /// strip never reads as a second band inside the glass.
     var onGradient = false
 
     var body: some View {
@@ -37,10 +38,13 @@ struct ForecastStrip: View {
                 ForecastTimeline(forecast: forecast, onGradient: onGradient)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, showsTimeline ? 11 : 9)
+        // On the gradient the strip is band-less: no wash, no inset — it
+        // aligns with the hero numbers and the hairline above it is the only
+        // separation. Off the gradient it keeps its tinted wash and padding.
+        .padding(.horizontal, onGradient ? 0 : 12)
+        .padding(.vertical, onGradient ? 0 : (showsTimeline ? 11 : 9))
         .background(
-            onGradient ? Color.primary.opacity(0.10) : forecast.verdict.tint.opacity(0.07),
+            onGradient ? Color.clear : forecast.verdict.tint.opacity(0.07),
             in: RoundedRectangle(cornerRadius: Theme.controlRadius + 1, style: .continuous)
         )
         .accessibilityElement(children: .combine)

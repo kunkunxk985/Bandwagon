@@ -18,7 +18,9 @@ struct OverviewView: View {
                 }
                 .pageHeaderInsets()
 
-                VStack(alignment: .leading, spacing: Theme.gap) {
+                // 20, not the shared 16: the page is four stacked panels, and
+                // the extra air is what keeps them from reading as one box.
+                VStack(alignment: .leading, spacing: 20) {
                     bwhSection
                     xuiSection
                     activitySection
@@ -126,12 +128,19 @@ struct OverviewView: View {
         // toolbar, menu bar panel and sheets already get the system glass for
         // free on macOS 26. No hairline border either: the glass draws its own
         // edge. The server hero stays a flat Panel on purpose: one signature.
+        // The gradient runs at 0.55 over the surface: at full strength it read
+        // as a solid blue slab, and the glass only needs a tint to refract.
+        // 16 radius, not the panel 12: the signature card earns a softer
+        // corner. The forecast strip carries no wash of its own on the
+        // gradient — a hairline separates it from the numbers, so it never
+        // reads as a second band inside the glass.
         // 24, not the standard 20: the hero is the one card that earns extra
         // air, and it is also the one card on the altitude gradient (5.0).
-        let shape = RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return ZStack {
-            shape.fill(Theme.altitudeHero)
-            VStack(alignment: .leading, spacing: 20) {
+            shape.fill(Theme.surface)
+            shape.fill(Theme.altitudeHero).opacity(0.55)
+            VStack(alignment: .leading, spacing: 16) {
                 UsageHero(
                     progress: progress,
                     percentage: ByteFormat.percent(model.overview.bwh?.usedPercent),
@@ -144,6 +153,9 @@ struct OverviewView: View {
                     onGradient: true
                 )
                 if let forecast = model.forecast {
+                    Rectangle()
+                        .fill(Theme.altitudeHeroText.opacity(0.2))
+                        .frame(height: 1)
                     ForecastStrip(forecast: forecast, onGradient: true)
                 }
             }
@@ -339,8 +351,10 @@ private struct TopClientRow: View {
 
                 // Single accent colour: the state beside the name already carries risk,
                 // so colouring the bars too only added noise to the first screen.
-                UsageBar(value: fraction, tint: Theme.accent)
-                    .frame(minWidth: 36, maxWidth: 64)
+                // 6pt, not the 4pt default, and wider: at 4 the bars vanished
+                // beside the pill and the figure.
+                UsageBar(value: fraction, tint: Theme.accent, height: 6)
+                    .frame(minWidth: 36, maxWidth: 72)
 
                 Text(ByteFormat.string(client.used))
                     .font(Theme.number(13))
@@ -371,7 +385,7 @@ private struct TopClientRow: View {
             }
             .padding(.leading, 16)
             .padding(.trailing, 14)
-            .padding(.vertical, 9)
+            .padding(.vertical, 10)
             .background(hovered ? Theme.fill.opacity(0.6) : Color.clear)
             .contentShape(Rectangle())
         }
