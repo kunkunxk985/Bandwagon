@@ -11,7 +11,7 @@ macOS 本地客户端，用来看三件事：**搬瓦工套餐流量会不会超
 
 ## 下载（免本地编译）
 
-在 [GitHub Releases](https://github.com/kunkunxk985/Bandwagon/releases) 下载最新的 `Bandwagon-*-macOS.dmg`（或 zip）。打开 DMG 后把应用拖进「应用程序」。首次若被拦截，请右键 **打开**。安装包为 CI 临时签名，未经 Apple 公证。
+在 [GitHub Releases](https://github.com/kunkunxk985/Bandwagon/releases) 下载最新的 `Bandwagon-*-macOS.dmg`。打开 DMG 后把应用拖进「应用程序」。首次若被拦截，请右键 **打开**。安装包为 CI 临时签名，未经 Apple 公证。
 
 已安装到 **「应用程序」** 的 Bandwagon 可在 **设置 → 软件更新** 中 **检查更新**，再点 **安装更新并重启** 完成应用内升级（公开 GitHub Releases，无需令牌）。若未安装在「应用程序」，可改用失败时的 **手动下载安装包**。
 
@@ -65,7 +65,7 @@ Bandwagon/
 
 | 文档 | 内容 |
 | --- | --- |
-| [`Docs/DESIGN.md`](Docs/DESIGN.md) | 设计原则与无障碍基线，改 UI 前先读 |
-| [`Docs/DECISIONS.md`](Docs/DECISIONS.md) | 已定的取舍、改 UI 的流程、踩过的坑 |
-| [`Docs/STRUCTURE.md`](Docs/STRUCTURE.md) | 每个文件的职责、3X-UI 接口、已知问题 |
+| [`Docs/DESIGN.md`](Docs/DESIGN.md) | 无障碍基线由哪几个测试锁定 |
+| [`Docs/DECISIONS.md`](Docs/DECISIONS.md) | 已定取舍的指针清单（每条指到锁定的测试或脚本） |
+| [`Docs/STRUCTURE.md`](Docs/STRUCTURE.md) | 结构指针：凭据辅助程序、3X-UI 接口、视觉语言各指到锁定的测试/脚本 |
 | [`Docs/TROUBLESHOOTING.md`](Docs/TROUBLESHOOTING.md) | 连不上搬瓦工时怎么排查 |

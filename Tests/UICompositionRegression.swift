@@ -4,6 +4,7 @@ import Foundation
 struct UICompositionRegression {
     static func main() throws {
         let theme = try source("Sources/Bandwagon/Views/DesignSystem/Theme.swift")
+        let sharedComponents = try source("Sources/Bandwagon/Views/DesignSystem/SharedComponents.swift")
         let statusViews = try source("Sources/Bandwagon/Views/Components/StatusViews.swift")
         let failureBanner = try source("Sources/Bandwagon/Views/Components/BandwagonFailureBanner.swift")
         let modelPresentation = try source("Sources/Bandwagon/Views/DesignSystem/ModelPresentation.swift")
@@ -22,7 +23,7 @@ struct UICompositionRegression {
         let fetchFonts = try source("scripts/fetch-fonts.sh")
 
         require(
-            theme.contains("VStack(alignment: .leading, spacing: 0) {\n            content"),
+            sharedComponents.contains("VStack(alignment: .leading, spacing: 0) {\n            content"),
             "Panel must wrap multi-view content in one stack so a section renders as one surface"
         )
         require(
@@ -39,7 +40,7 @@ struct UICompositionRegression {
             !settings.contains("xuiAdvancedOpen"),
             "Settings must not use nested accordion state"
         )
-        let connectionFields = try source("Sources/Bandwagon/Views/Pages/ConnectionFields.swift")
+        let connectionFields = try source("Sources/Bandwagon/Views/Components/ConnectionFields.swift")
         require(
             occurrences(of: "settingsSection(\"", in: settings) == 3 &&
             settings.contains("settingsSection(\"Bandwagon\"") &&
@@ -109,7 +110,7 @@ struct UICompositionRegression {
             "Bandwagon authentication and unconfigured states must navigate to Settings instead of showing empty quota data"
         )
         require(
-            theme.contains("struct UsageHero: View") &&
+            sharedComponents.contains("struct UsageHero: View") &&
             overview.contains("UsageHero(") &&
             vps.contains("UsageHero("),
             "Overview and VPS must share a full-width quota composition without dead space"
@@ -172,7 +173,7 @@ struct UICompositionRegression {
             "Settings must stay pinned under a spacer, with slightly larger labels and more air under the wordmark"
         )
 
-        let trafficChart = try source("Sources/Bandwagon/Views/Pages/TrafficHistoryChart.swift")
+        let trafficChart = try source("Sources/Bandwagon/Views/Components/TrafficHistoryChart.swift")
         require(
             trafficChart.contains("ForEach(visibleBuckets)") &&
             !trafficChart.contains("ForEach(Array(visibleBuckets.enumerated()), id: \\.offset)"),
@@ -200,6 +201,8 @@ struct UICompositionRegression {
         )
 
         let components = try source("Sources/Bandwagon/Views/Components/Components.swift")
+        let forecastViews = try source("Sources/Bandwagon/Views/Components/ForecastViews.swift")
+        let usageColor = try source("Sources/Bandwagon/Views/DesignSystem/UsageColor.swift")
         require(
             components.contains("struct UsageBar: View") &&
             components.contains("struct StatusPill: View") &&
@@ -219,10 +222,10 @@ struct UICompositionRegression {
             "Clients table shows usage figures only; overview keeps utilization bars"
         )
         require(
-            components.contains("fraction >= UsageThreshold.critical") &&
-            components.contains("fraction >= UsageThreshold.warn") &&
-            !components.contains("fraction >= 0.9") &&
-            !components.contains("fraction >= 0.7"),
+            usageColor.contains("fraction >= UsageThreshold.critical") &&
+            usageColor.contains("fraction >= UsageThreshold.warn") &&
+            !usageColor.contains("fraction >= 0.9") &&
+            !usageColor.contains("fraction >= 0.7"),
             "Utilisation colour must read the shared thresholds instead of its own literals"
         )
         require(
@@ -251,7 +254,7 @@ struct UICompositionRegression {
             overview.contains(".accessibilityLabel(copied ? \"已复制 \\(client.name) 的邮箱\""),
             "Copy buttons must name their client instead of repeating one identical VoiceOver label"
         )
-        let miniTraffic = try source("Sources/Bandwagon/Views/Pages/MiniTrafficCard.swift")
+        let miniTraffic = try source("Sources/Bandwagon/Views/Components/MiniTrafficCard.swift")
         let chartData = try source("Sources/Bandwagon/Models/TrafficChartData.swift")
         require(
             miniTraffic.contains("legend(\"下载\"") &&
@@ -410,7 +413,7 @@ struct UICompositionRegression {
         )
 
         require(
-            components.contains("struct ForecastStrip: View") &&
+            forecastViews.contains("struct ForecastStrip: View") &&
             overview.contains("ForecastStrip(forecast: forecast, onGradient: true)") &&
             vps.contains("ForecastStrip(forecast: forecast)") &&
             !overview.contains("model.overview.budget"),
@@ -431,17 +434,17 @@ struct UICompositionRegression {
             "A failed refresh must degrade to a banner, worded as stale, instead of replacing the dashboard"
         )
         require(
-            theme.contains("var tint: Color = Theme.accent") &&
-            !theme.contains("AngularGradient(") &&
-            components.contains("forecast == .over") &&
-            components.contains("forecast == .tight") &&
+            sharedComponents.contains("var tint: Color = Theme.accent") &&
+            !sharedComponents.contains("AngularGradient(") &&
+            usageColor.contains("forecast == .over") &&
+            usageColor.contains("forecast == .tight") &&
             overview.contains("tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict)") &&
             vps.contains("tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict)"),
             "The hero ring must take its colour from usage and the forecast instead of a fixed gradient"
         )
         require(
-            components.contains("struct ForecastTimeline: View") &&
-            components.contains("ForecastTimeline(forecast: forecast, onGradient: onGradient)") &&
+            forecastViews.contains("struct ForecastTimeline: View") &&
+            forecastViews.contains("ForecastTimeline(forecast: forecast, onGradient: onGradient)") &&
             overview.contains("ForecastStrip(forecast: forecast, onGradient: true)") &&
             vps.contains("ForecastStrip(forecast: forecast)"),
             "The forecast must be drawn as a today-to-reset timeline under its sentence on both quota heroes"
@@ -626,9 +629,9 @@ struct UICompositionRegression {
             "Status pills must be tinted capsules: a wash of the state colour, dot and word together"
         )
         require(
-            theme.contains("struct PrimaryButtonStyle: ButtonStyle") &&
-            theme.contains("struct SecondaryButtonStyle: ButtonStyle") &&
-            theme.contains(".frame(height: 40)") &&
+            sharedComponents.contains("struct PrimaryButtonStyle: ButtonStyle") &&
+            sharedComponents.contains("struct SecondaryButtonStyle: ButtonStyle") &&
+            sharedComponents.contains(".frame(height: 40)") &&
             !statusViews.contains(".borderedProminent") &&
             !connectionFields.contains(".borderedProminent") &&
             !onboarding.contains(".borderedProminent") &&
@@ -662,7 +665,7 @@ struct UICompositionRegression {
             !trafficChart.contains("Theme.number(1") &&
             !detail.contains("Theme.number(1") &&
             !components.contains("Theme.number(1") &&
-            theme.contains("labelSize >= 20 ? Theme.number(labelSize) : Theme.figure(labelSize)"),
+            sharedComponents.contains("labelSize >= 20 ? Theme.number(labelSize) : Theme.figure(labelSize)"),
             "Theme.number is Clash Display for hero figures (20pt and up) only; smaller figures use Theme.figure"
         )
         let systemFontText = try systemFontTextUsages()
