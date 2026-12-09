@@ -254,6 +254,13 @@ struct UICompositionRegression {
             overview.contains(".accessibilityLabel(copied ? \"已复制 \\(client.name) 的邮箱\""),
             "Copy buttons must name their client instead of repeating one identical VoiceOver label"
         )
+        require(
+            clients.contains(".focused($copyFocused)") &&
+            clients.contains(".opacity(hovered || copied || copyFocused ? 1 : 0)") &&
+            overview.contains(".focused($copyFocused)") &&
+            overview.contains(".opacity(hovered || copied || copyFocused ? 1 : 0)"),
+            "Copy buttons must stay visible while keyboard-focused, not only on hover or after copying"
+        )
         let miniTraffic = try source("Sources/Bandwagon/Views/Components/MiniTrafficCard.swift")
         let chartData = try source("Sources/Bandwagon/Models/TrafficChartData.swift")
         require(
@@ -456,6 +463,12 @@ struct UICompositionRegression {
             !clients.contains("private var sortMenu"),
             "Client columns must sort by clicking their headers, with a second click flipping the direction"
         )
+        require(
+            clients.contains("AnyShapeStyle(Theme.secondaryText)") &&
+            clients.contains("AnyShapeStyle(Theme.tertiaryText)") &&
+            !clients.contains("AnyShapeStyle(.secondary)"),
+            "Client table body text must use the contrast-safe tokens, not system .secondary"
+        )
         // Three pages each carrying their own copy of the same four decisions is how
         // they drift apart; they must share one rule instead.
         require(
@@ -514,6 +527,31 @@ struct UICompositionRegression {
             detail.contains("if let detail {") &&
             !detail.contains("Text(detail ?? \" \")"),
             "Detail stats with no detail line collapse it instead of holding an empty row"
+        )
+        require(
+            detail.contains("StatusBanner(") &&
+            detail.contains("title: \"操作已完成\"") &&
+            !detail.contains("Label(notice"),
+            "Detail sheet success feedback must use the same StatusBanner as failure, not a bare label"
+        )
+        require(
+            detail.contains("StatusCard(") &&
+            detail.contains("\"person.2.slash\"") &&
+            detail.contains("这个客户端已不在面板的列表中。"),
+            "The missing-client state must reuse StatusCard with its icon and title, not bare text"
+        )
+        require(
+            detail.contains("Image(systemName: \"arrow.up\")") &&
+            detail.contains("Image(systemName: \"arrow.down\")") &&
+            !detail.contains("\"↑") &&
+            !detail.contains("\"↓"),
+            "Usage detail must use SF Symbol arrows, not Unicode arrows in the figure string"
+        )
+        require(
+            occurrences(of: "var subtitle: String? = nil", in: sharedComponents) == 1 &&
+            !clients.contains("headerSubtitle") &&
+            !clients.contains("subtitle:"),
+            "PageHeader must not carry a subtitle parameter no page uses; the dead Clients headerSubtitle goes with it"
         )
         let models = try source("Sources/Bandwagon/Models/APIModels.swift")
         require(
