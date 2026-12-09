@@ -33,7 +33,7 @@ struct ClientsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                PageHeader(title: "客户端", subtitle: headerSubtitle)
+                PageHeader(title: "客户端")
                     .pageHeaderInsets()
                 if let clients = loadedClients, !clients.isEmpty {
                     header(clients)
@@ -48,8 +48,6 @@ struct ClientsView: View {
         guard let xui = model.overview.xui, xui.error == nil else { return nil }
         return xui.clients
     }
-
-    private var headerSubtitle: String? { nil }
 
     // MARK: - 汇总与筛选
 
@@ -312,7 +310,7 @@ private struct ClientTableHeader: View {
                     .font(.system(size: 8, weight: .bold))
                     .opacity(active ? 1 : 0)
             }
-            .foregroundStyle(active ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .foregroundStyle(active ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.secondaryText))
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
             .contentShape(Rectangle())
         }
@@ -340,6 +338,7 @@ struct ClientRow: View {
     let client: Client
     @State private var copied = false
     @State private var hovered = false
+    @FocusState private var copyFocused: Bool
 
     var body: some View {
         // A real button, not a tap gesture: the row is keyboard-focusable
@@ -371,7 +370,7 @@ struct ClientRow: View {
 
                 Text(client.lastOnlineText())
                     .font(Theme.figure(ClientRowTypography.size, weight: .medium))
-                    .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.swiftColor) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.swiftColor) : AnyShapeStyle(Theme.tertiaryText))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -407,7 +406,10 @@ struct ClientRow: View {
                 // Every row carries the same icon, so VoiceOver announced nineteen
                 // identical "拷贝" buttons. Name the client in the label.
                 .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
-                .opacity(hovered || copied ? 1 : 0)
+                // Focus keeps the button visible: hover alone hides it from
+                // keyboard users, whose focus ring vanished with the button.
+                .focused($copyFocused)
+                .opacity(hovered || copied || copyFocused ? 1 : 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ClientColumns.inset)

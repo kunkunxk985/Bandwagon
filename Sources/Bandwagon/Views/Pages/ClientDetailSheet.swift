@@ -85,9 +85,12 @@ struct ClientDetailSheet: View {
                         tint: Theme.warning
                     )
                 } else if let notice {
-                    Label(notice, systemImage: "checkmark.circle.fill")
-                        .font(Theme.ui(12.5, weight: .medium))
-                        .foregroundStyle(Theme.success)
+                    StatusBanner(
+                        title: "操作已完成",
+                        message: notice,
+                        icon: "checkmark.circle.fill",
+                        tint: Theme.success
+                    )
                 }
             }
             .padding(20)
@@ -138,20 +141,20 @@ struct ClientDetailSheet: View {
             detailStat(
                 title: "已用",
                 value: ByteFormat.string(client.used),
-                detail: "↑ \(ByteFormat.string(client.up))  ↓ \(ByteFormat.string(client.down))"
+                detail: Text("\(Image(systemName: "arrow.up")) \(ByteFormat.string(client.up))  \(Image(systemName: "arrow.down")) \(ByteFormat.string(client.down))")
             )
             StatDivider(height: 44)
             detailStat(
                 title: "配额",
                 value: (client.total ?? 0) > 0 ? ByteFormat.string(client.total) : "不限",
-                detail: client.percent.map { "已用 \(Int($0.rounded()))%" }
+                detail: client.percent.map { Text("已用 \(Int($0.rounded()))%") }
             )
             StatDivider(height: 44)
-            detailStat(title: "到期", value: expiryText(client), detail: client.expiryWarning)
+            detailStat(title: "到期", value: expiryText(client), detail: client.expiryWarning.map { Text($0) })
         }
     }
 
-    private func detailStat(title: String, value: String, detail: String?) -> some View {
+    private func detailStat(title: String, value: String, detail: Text?) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(title)
                 .font(Theme.label)
@@ -163,8 +166,10 @@ struct ClientDetailSheet: View {
             // No detail, no line: an empty placeholder row held the quota
             // cell open for a percent that can never exist on an unlimited
             // client. The stats stay top-aligned, so only the dead air goes.
+            // Detail is a Text, not a String, so the up/down arrows can be
+            // inline SF Symbols instead of Unicode arrows in the figure.
             if let detail {
-                Text(detail)
+                detail
                     .font(Theme.label)
                     .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
@@ -526,15 +531,20 @@ struct ClientDetailSheet: View {
     }
 
     private var missing: some View {
-        VStack(spacing: 12) {
-            Text("这个客户端已不在面板的列表中。")
-                .font(Theme.body)
-                .foregroundStyle(Theme.secondaryText)
-            Button("完成") { dismiss() }
-                .keyboardShortcut(.defaultAction)
+        StatusCard(
+            title: "这个客户端已不在面板的列表中。",
+            message: "它可能已被删除。",
+            icon: "person.2.slash",
+            tint: .secondary,
+            action: { dismiss() },
+            actionTitle: "完成"
+        )
+        // The old bare button answered Return; keep Enter dismissing the
+        // sheet now that the action lives inside the status card.
+        .onKeyPress(.return) {
+            dismiss()
+            return .handled
         }
-        .padding(40)
-        .frame(maxWidth: .infinity)
     }
 }
 

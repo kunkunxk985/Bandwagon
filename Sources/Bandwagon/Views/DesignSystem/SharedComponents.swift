@@ -123,7 +123,6 @@ struct SecondaryButtonStyle: ButtonStyle {
 /// page name sits here at a size that anchors the layout.
 struct PageHeader<Trailing: View>: View {
     var title: String
-    var subtitle: String? = nil
     @ViewBuilder var trailing: Trailing
 
     var body: some View {
@@ -132,13 +131,6 @@ struct PageHeader<Trailing: View>: View {
                 Text(title)
                     .font(Theme.ui(24, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
-                if let subtitle {
-                    Text(subtitle)
-                        .font(Theme.ui(12.5, weight: .medium))
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(1)
-                        .textSelection(.enabled)
-                }
             }
             Spacer(minLength: 12)
             trailing
@@ -165,8 +157,8 @@ extension View {
 }
 
 extension PageHeader where Trailing == EmptyView {
-    init(title: String, subtitle: String? = nil) {
-        self.init(title: title, subtitle: subtitle) { EmptyView() }
+    init(title: String) {
+        self.init(title: title) { EmptyView() }
     }
 }
 

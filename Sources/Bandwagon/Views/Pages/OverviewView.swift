@@ -337,6 +337,7 @@ private struct TopClientRow: View {
 
     @State private var copied = false
     @State private var hovered = false
+    @FocusState private var copyFocused: Bool
 
     var body: some View {
         // A real button, not a tap gesture: the row is keyboard-focusable
@@ -390,7 +391,10 @@ private struct TopClientRow: View {
                 // Name the client so this button is distinguishable from the seven
                 // others on the card when read by VoiceOver.
                 .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
-                .opacity(hovered || copied ? 1 : 0)
+                // Focus keeps the button visible: hover alone hides it from
+                // keyboard users, whose focus ring vanished with the button.
+                .focused($copyFocused)
+                .opacity(hovered || copied || copyFocused ? 1 : 0)
             }
             .padding(.leading, 16)
             .padding(.trailing, 14)
