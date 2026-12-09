@@ -152,6 +152,17 @@ struct OverviewView: View {
                     tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict),
                     onGradient: true
                 )
+                if let fetchedAt = model.overview.fetchedAt {
+                    // Same relative-age label as the toolbar, ticking so it
+                    // stays honest while the window sits open. Absent when
+                    // there is no fetched data yet, so nothing shows pre-load.
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        Text(ContentView.updatedLabel(fetchedAt, now: context.date))
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.tertiaryText)
+                            .monospacedDigit()
+                    }
+                }
                 if let forecast = model.forecast {
                     Rectangle()
                         .fill(Theme.altitudeHeroText.opacity(0.2))
