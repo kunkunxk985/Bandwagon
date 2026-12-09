@@ -40,7 +40,14 @@ struct ShellStatusBar: View {
             return (Theme.danger, "\(errors.count) 个服务异常")
         }
         if model.settings.bwhReady || model.settings.xuiReady {
-            return (Theme.success, "所有服务正常")
+            // Name what is actually configured: with only one service set
+            // up, "所有服务正常" claims coverage that does not exist (M7).
+            // Both configured is the only case where "所有" is true.
+            let names = [
+                model.settings.bwhReady ? "Bandwagon" : nil,
+                model.settings.xuiReady ? "3X-UI" : nil,
+            ].compactMap { $0 }
+            return (Theme.success, names.count > 1 ? "所有服务正常" : "\(names.first ?? "")正常")
         }
         return (.secondary, "尚未配置服务")
     }

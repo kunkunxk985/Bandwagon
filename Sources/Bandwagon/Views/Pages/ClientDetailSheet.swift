@@ -160,11 +160,16 @@ struct ClientDetailSheet: View {
                 .font(Theme.number(20))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-            Text(detail ?? " ")
-                .font(Theme.label)
-                .foregroundStyle(Theme.secondaryText)
-                .monospacedDigit()
-                .lineLimit(1)
+            // No detail, no line: an empty placeholder row held the quota
+            // cell open for a percent that can never exist on an unlimited
+            // client. The stats stay top-aligned, so only the dead air goes.
+            if let detail {
+                Text(detail)
+                    .font(Theme.label)
+                    .foregroundStyle(Theme.secondaryText)
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

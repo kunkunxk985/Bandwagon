@@ -195,11 +195,12 @@ struct SummaryTile: View {
     }
 }
 
-/// Inline utilization bar (0...1) on a subtle track.
+/// Inline utilization bar (0...1) on a subtle track. 6pt, one weight
+/// everywhere: the 4pt default vanished beside figures (L2).
 struct UsageBar: View {
     var value: Double
     var tint: Color = Theme.accent
-    var height: CGFloat = 4
+    var height: CGFloat = 6
 
     var body: some View {
         GeometryReader { proxy in

@@ -185,6 +185,19 @@ struct UICompositionRegression {
             trafficChart.contains(".padding(.trailing, 10)"),
             "Traffic chart must retain shaded data and precisely positioned x-axis labels"
         )
+        require(
+            trafficChart.contains(".foregroundStyle(Theme.downloadArea)") &&
+            trafficChart.contains(".foregroundStyle(Theme.uploadArea)") &&
+            !trafficChart.contains("Theme.altitudeArea") &&
+            theme.contains("static let downloadArea") &&
+            theme.contains("static let uploadArea"),
+            "Each chart direction fills with its own series colour; the shared altitude fill is gone"
+        )
+        require(
+            !trafficChart.contains("Theme.hairline") &&
+            trafficChart.contains("Color.primary.opacity(0.14)"),
+            "Chart gridlines read as guides, not ghosts: Y lines use the border token, X ticks use primary 14%"
+        )
 
         let components = try source("Sources/Bandwagon/Views/Components/Components.swift")
         require(
@@ -194,6 +207,10 @@ struct UICompositionRegression {
             components.contains("struct HeroChip: View") &&
             components.contains("struct SummaryTile: View"),
             "Shared monitoring components must exist for tiles, utilization bars, pills, and chips"
+        )
+        require(
+            components.contains("var height: CGFloat = 6"),
+            "Utilization bars share one 6pt weight; the 4pt default vanished beside figures"
         )
         require(
             !clients.contains("UsageBar(") &&
@@ -212,8 +229,9 @@ struct UICompositionRegression {
             clients.contains("ClientRow(client: client)") &&
             !clients.contains("busiestUsage") &&
             !clients.contains("usageFraction") &&
-            overview.contains("UsageBar(value: fraction"),
-            "Client rows list usage without a bar; overview top clients keep relative bars"
+            !overview.contains("UsageBar(") &&
+            overview.contains("Text(ByteFormat.string(client.used))"),
+            "Client rows and overview top clients list usage figures only; the relative bar is gone — with unlimited quotas it measured nothing"
         )
         require(
             !clients.contains(".ultraThinMaterial") &&
@@ -238,8 +256,20 @@ struct UICompositionRegression {
         require(
             miniTraffic.contains("legend(\"下载\"") &&
             miniTraffic.contains("legend(\"上传\"") &&
-            miniTraffic.contains("VStack(alignment: .leading, spacing: 9)"),
-            "Mini traffic legends must stay on a separate row at the minimum window size"
+            miniTraffic.contains("VStack(alignment: .leading, spacing: 9)") &&
+            miniTraffic.contains("dashed: true") &&
+            !miniTraffic.contains("RoundedRectangle(cornerRadius: 2"),
+            "Mini traffic legends must stay on a separate row at the minimum window size, and use the trend chart's line samples — not squares — so the dashed upload encoding survives"
+        )
+        require(
+            miniTraffic.contains("yScale") &&
+            miniTraffic.contains("TrafficChartData.axisLabel(Double(maxValue))") &&
+            miniTraffic.contains("TrafficChartData.axisLabel(Double(maxValue) / 2)"),
+            "The mini chart carries a readable Y scale (max, half, zero) so bar heights mean something"
+        )
+        require(
+            miniTraffic.contains("highlighted ? 0.7 : 1"),
+            "The partial today bars stay visibly the series colour; the old 0.45 read as a rendering fault"
         )
         require(
             miniTraffic.contains("sampleCache.buckets(for: points, range: .week)") &&
@@ -477,6 +507,11 @@ struct UICompositionRegression {
             detail.contains("client.expiryWarning"),
             "Partial-day bars and expiry-driven warnings must be named, not left to guesswork"
         )
+        require(
+            detail.contains("if let detail {") &&
+            !detail.contains("Text(detail ?? \" \")"),
+            "Detail stats with no detail line collapse it instead of holding an empty row"
+        )
         let models = try source("Sources/Bandwagon/Models/APIModels.swift")
         require(
             models.contains("yyyy/MM/dd HH:mm:ss") &&
@@ -638,12 +673,18 @@ struct UICompositionRegression {
         require(
             contentView.contains("ShellStatusBar()") &&
             shellStatusBar.contains("所有服务正常") &&
+            shellStatusBar.contains("\"Bandwagon\"") &&
+            shellStatusBar.contains("\"3X-UI\"") &&
             shellStatusBar.contains("个服务异常") &&
             shellStatusBar.contains("正在同步") &&
             shellStatusBar.contains("尚未配置服务") &&
             shellStatusBar.contains("model.overview.bwh?.error") &&
             shellStatusBar.contains("model.overview.xui?.error"),
-            "The shell must end in a status bar driven by the real model state"
+            "The shell must end in a status bar driven by the real model state, naming the services actually configured"
+        )
+        require(
+            !contentView.contains("VStack(spacing: 0) {\n            splitView\n            ShellStatusBar()"),
+            "The status bar lives under the content only; the sidebar runs full height so no seam sits beneath it"
         )
         require(
             !overview.contains(".frame(width: 52"),
