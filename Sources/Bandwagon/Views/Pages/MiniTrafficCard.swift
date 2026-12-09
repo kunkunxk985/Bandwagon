@@ -94,9 +94,9 @@ struct MiniTrafficCard: View {
                 Rectangle()
                     .fill(Theme.hairline)
                     .frame(height: 1)
-                HStack(alignment: .bottom, spacing: 6) {
+                HStack(alignment: .bottom, spacing: 8) {
                     ForEach(buckets) { bucket in
-                        HStack(alignment: .bottom, spacing: 3) {
+                        HStack(alignment: .bottom, spacing: 4) {
                             bar(height: barHeight(bucket.inbound), color: Theme.series2, highlighted: isToday(bucket.day))
                             bar(height: barHeight(bucket.outbound), color: Theme.accent, highlighted: isToday(bucket.day))
                         }
@@ -153,12 +153,14 @@ struct MiniTrafficCard: View {
         }
     }
 
-    /// Flat bars, rounded only at the top. The partial current day is drawn lighter
-    /// so its short bar reads as "not over yet" rather than as a drop in traffic.
+    /// Flat bars, rounded only at the top. 12pt wide: at 9 the pairs read as
+    /// pinstripes beside the clients card, and the chart had no weight of its
+    /// own. The partial current day is drawn lighter so its short bar reads
+    /// as "not over yet" rather than as a drop in traffic.
     private func bar(height: CGFloat, color: Color, highlighted: Bool) -> some View {
-        UnevenRoundedRectangle(topLeadingRadius: 2.5, topTrailingRadius: 2.5, style: .continuous)
+        UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3, style: .continuous)
             .fill(color.opacity(highlighted ? 0.45 : 1))
-            .frame(width: 9, height: height)
+            .frame(width: 12, height: height)
     }
 
     private func barHeight(_ value: Int) -> CGFloat {
