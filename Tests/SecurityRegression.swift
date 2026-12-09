@@ -7,7 +7,7 @@ struct SecurityRegression {
         let client = try source("Sources/Bandwagon/Services/XUIClient.swift")
         let settings = try source("Sources/Bandwagon/Services/SettingsStore.swift")
         let settingsView = try source("Sources/Bandwagon/Views/Pages/SettingsView.swift")
-        let connectionFields = try source("Sources/Bandwagon/Views/Pages/ConnectionFields.swift")
+        let connectionFields = try source("Sources/Bandwagon/Views/Components/ConnectionFields.swift")
         let appModel = try source("Sources/Bandwagon/Services/AppModel.swift")
         let app = try source("Sources/Bandwagon/BandwagonApp.swift")
         let packageScript = try source("scripts/package-app.sh")
