@@ -56,9 +56,9 @@ cat > "$STAGE/Contents/Info.plist" << 'PLIST'
     <key>CFBundleIdentifier</key>
     <string>com.kun.bandwagon</string>
     <key>CFBundleVersion</key>
-    <string>26</string>
+    <string>27</string>
     <key>CFBundleShortVersionString</key>
-    <string>5.1.0</string>
+    <string>5.1.1</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleExecutable</key>
