@@ -18,7 +18,7 @@ enum ConnectionFields {
             labeledField("API 地址", text: draft.bwhApiBase)
             if showApiKeyHint, !draft.wrappedValue.bwhVeid.isEmpty, draft.wrappedValue.bwhApiKey.isEmpty {
                 Text("填写 API Key 后点保存")
-                    .font(.system(size: 12))
+                    .font(Theme.ui(12))
                     .foregroundStyle(Theme.secondaryText)
             }
             if let inlineSave {
@@ -56,7 +56,7 @@ enum ConnectionFields {
                !draft.wrappedValue.xuiBaseUrl.isEmpty,
                draft.wrappedValue.xuiUsername.isEmpty || draft.wrappedValue.xuiPassword.isEmpty {
                 Text("填写用户名与密码后点保存")
-                    .font(.system(size: 12))
+                    .font(Theme.ui(12))
                     .foregroundStyle(Theme.secondaryText)
             }
             if let inlineSave {

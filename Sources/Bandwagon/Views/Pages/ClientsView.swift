@@ -95,7 +95,7 @@ struct ClientsView: View {
                         .foregroundStyle(.secondary)
                     TextField("搜索名称或邮箱", text: $query)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12.5))
+                        .font(Theme.ui(12.5))
                         .onKeyPress(.escape) {
                             if !query.isEmpty {
                                 query = ""
@@ -209,7 +209,7 @@ struct ClientsView: View {
                 .font(.system(size: 22))
                 .foregroundStyle(.tertiary)
             Text("没有匹配的客户端")
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
         }
         .padding(.vertical, 64)
@@ -286,7 +286,7 @@ private struct ClientTableHeader: View {
                 .frame(maxWidth: .infinity, maxHeight: 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .font(.system(size: 11, weight: .medium))
+        .font(Theme.ui(11, weight: .medium))
         .foregroundStyle(Theme.secondaryText)
         .padding(.horizontal, ClientColumns.inset)
         .padding(.vertical, 9)
@@ -358,11 +358,11 @@ struct ClientRow: View {
                 // said nothing the name beside it didn't.
                 VStack(alignment: .leading, spacing: 2) {
                     Text(client.name)
-                        .font(.custom(AppFonts.ui, size: ClientRowTypography.size).weight(.medium))
+                        .font(Theme.ui(ClientRowTypography.size, weight: .medium))
                         .lineLimit(1)
                     if let email = client.email, !email.isEmpty, email != client.name {
                         Text(email)
-                            .font(.system(size: 11.5))
+                            .font(Theme.ui(11.5))
                             .foregroundStyle(Theme.secondaryText)
                             .lineLimit(1)
                     }
@@ -370,7 +370,7 @@ struct ClientRow: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 Text(client.lastOnlineText())
-                    .font(Theme.number(ClientRowTypography.size, weight: .medium))
+                    .font(Theme.figure(ClientRowTypography.size, weight: .medium))
                     .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.swiftColor) : AnyShapeStyle(.secondary))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
@@ -379,7 +379,7 @@ struct ClientRow: View {
                 usageLine
 
                 Text(client.quotaLabel)
-                    .font(Theme.number(ClientRowTypography.size, weight: .medium))
+                    .font(Theme.figure(ClientRowTypography.size, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
@@ -424,7 +424,7 @@ struct ClientRow: View {
 
     private var usageLine: some View {
         Text(ByteFormat.string(client.used))
-            .font(Theme.number(ClientRowTypography.size, weight: .medium))
+            .font(Theme.figure(ClientRowTypography.size, weight: .medium))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .padding(.trailing, CGFloat(ClientColumnShare.usageQuotaPadding))

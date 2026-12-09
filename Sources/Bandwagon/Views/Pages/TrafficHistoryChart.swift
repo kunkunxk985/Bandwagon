@@ -180,7 +180,7 @@ struct TrafficHistoryChart: View {
                 if let bytes = value.as(Double.self) {
                     AxisValueLabel {
                         Text(TrafficChartData.axisLabel(bytes))
-                            .font(.custom(AppFonts.ui, size: 11).weight(.medium))
+                            .font(Theme.ui(11, weight: .medium))
                             .foregroundStyle(Theme.secondaryText)
                             .monospacedDigit()
                     }
@@ -278,7 +278,7 @@ struct TrafficHistoryChart: View {
             ForEach(xAxisDates, id: \.self) { date in
                 if let x = proxy.position(forX: date) {
                     Text(axisDate(date))
-                        .font(.custom(AppFonts.ui, size: 11).weight(.medium))
+                        .font(Theme.ui(11, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
                         .monospacedDigit()
                         .position(
@@ -355,7 +355,7 @@ private struct FocusCard: View {
                     .font(Theme.label)
                     .foregroundStyle(Theme.secondaryText)
                 Text(detail)
-                    .font(Theme.number(13, weight: .semibold))
+                    .font(Theme.figure(13, weight: .semibold))
             }
             Spacer()
             TrafficLegendValue(
@@ -424,7 +424,7 @@ private struct TrafficLegendValue: View {
                 .font(Theme.label)
                 .foregroundStyle(Theme.secondaryText)
             Text(value)
-                .font(Theme.number(13))
+                .font(Theme.figure(13))
         }
     }
 }

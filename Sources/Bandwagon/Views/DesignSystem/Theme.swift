@@ -114,10 +114,31 @@ enum Theme {
     static let heading: Font = .custom(AppFonts.ui, size: 13).weight(.semibold)
     /// Body copy and table cells.
     static let body: Font = .custom(AppFonts.ui, size: 13)
-    /// Numbers in rows and stat strips. Clash Display, for figures only;
-    /// tabular figures keep columns aligned.
+    /// UI text in Satoshi at an explicit size. The text scale is closed —
+    /// 11 / 11.5 / 12 / 12.5 / 13 / 14 / 15 / 17 / 18 / 20 / 24, one size one
+    /// role; a new size needs a reason, not a quiet inline `.custom`.
+    /// The named tokens (`label`, `heading`, `body`) cover the three most
+    /// common roles; everything else funnels through here.
+    static func ui(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .custom(AppFonts.ui, size: size).weight(weight)
+    }
+
+    /// Inline figures below the hero scale: Satoshi with tabular figures, so
+    /// columns of numbers stay aligned. Satoshi ships a real `tnum` feature —
+    /// all ten digits substitute to equal-width `.tf` variants (verified
+    /// against the Fontshare file) — so `.monospacedDigit()` genuinely works
+    /// here. Default weight matches `number(_:)`.
+    static func figure(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        .custom(AppFonts.ui, size: size).weight(weight).monospacedDigit()
+    }
+
+    /// Hero figures only — Clash Display, 20pt and up. Clash Display has no
+    /// `tnum` feature (verified against the Fontshare file), so the
+    /// `.monospacedDigit()` this used to carry was a silent no-op and is
+    /// gone; a single large figure needs no column alignment anyway.
+    /// Anything below 20pt is an inline figure and goes through `figure(_:)`.
     static func number(_ size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .custom(AppFonts.display, size: size).weight(weight).monospacedDigit()
+        .custom(AppFonts.display, size: size).weight(weight)
     }
 
     private static func dynamic(light: UInt32, dark: UInt32) -> Color {
@@ -211,7 +232,7 @@ struct PanelLink: View {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
             }
-            .font(.system(size: 12, weight: .medium))
+            .font(Theme.ui(12, weight: .medium))
             .foregroundStyle(Theme.accent)
             .contentShape(Rectangle())
         }
@@ -227,7 +248,7 @@ struct PrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.custom(AppFonts.ui, size: 14).weight(.medium))
+            .font(Theme.ui(14, weight: .medium))
             .foregroundStyle(.white)
             .padding(.horizontal, 20)
             .frame(height: 40)
@@ -243,7 +264,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.custom(AppFonts.ui, size: 14).weight(.medium))
+            .font(Theme.ui(14, weight: .medium))
             .foregroundStyle(.primary)
             .padding(.horizontal, 20)
             .frame(height: 40)
@@ -265,11 +286,11 @@ struct PageHeader<Trailing: View>: View {
         HStack(alignment: .lastTextBaseline, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.custom(AppFonts.ui, size: 24).weight(.semibold))
+                    .font(Theme.ui(24, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
+                        .font(Theme.ui(12.5, weight: .medium))
                         .foregroundStyle(Theme.secondaryText)
                         .lineLimit(1)
                         .textSelection(.enabled)
@@ -326,8 +347,12 @@ struct RingMeter: View {
                 .trim(from: 0, to: min(1, max(0, progress)))
                 .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
+            // The ring is shared by the 24pt hero and the 13pt menu-bar
+            // panel: Clash Display above the hero floor, tabular Satoshi
+            // below it. `number(_:)` alone would put the display face on a
+            // 13pt label.
             Text(label)
-                .font(Theme.number(labelSize))
+                .font(labelSize >= 20 ? Theme.number(labelSize) : Theme.figure(labelSize))
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
@@ -363,7 +388,7 @@ struct UsageHero: View {
                     .font(Theme.number(34))
                     .lineLimit(1)
                 Text("套餐 \(quota)")
-                    .font(.custom(AppFonts.ui, size: 12.5).weight(.medium))
+                    .font(Theme.ui(12.5, weight: .medium))
                     .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)

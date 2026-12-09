@@ -58,12 +58,12 @@ struct ConnectionOnboardingView: View {
             HStack(spacing: 10) {
                 BrandMark(size: 32)
                 Text("Bandwagon")
-                    .font(.system(size: 18, weight: .semibold))
+                    .font(Theme.ui(18, weight: .semibold))
             }
             .padding(.top, 40)
 
             Text("首次连接")
-                .font(.system(size: 13, weight: .medium))
+                .font(Theme.ui(13, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
 
             HStack(spacing: 8) {
@@ -82,7 +82,7 @@ struct ConnectionOnboardingView: View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(step.title)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(Theme.ui(20, weight: .semibold))
                 Text(step.subtitle)
                     .font(Theme.body)
                     .foregroundStyle(Theme.secondaryText)
@@ -91,7 +91,7 @@ struct ConnectionOnboardingView: View {
 
             if saveFailed {
                 Label("未能保存设置，请检查 ~/Library/Application Support/Bandwagon/ 权限", systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 13))
+                    .font(Theme.ui(13))
                     .foregroundStyle(Theme.warning)
             }
 

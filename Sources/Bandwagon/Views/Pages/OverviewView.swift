@@ -334,12 +334,12 @@ private struct TopClientRow: View {
         } label: {
             HStack(spacing: 12) {
                 Text("\(rank)")
-                    .font(Theme.number(12, weight: .medium))
+                    .font(Theme.figure(12, weight: .medium))
                     .foregroundStyle(Theme.tertiaryText)
                     .frame(width: 16, alignment: .trailing)
 
                 Text(client.name)
-                    .font(.custom(AppFonts.ui, size: 13).weight(.medium))
+                    .font(Theme.ui(13, weight: .medium))
                     .lineLimit(1)
                     .layoutPriority(1)
 
@@ -357,7 +357,7 @@ private struct TopClientRow: View {
                     .frame(minWidth: 36, maxWidth: 72)
 
                 Text(ByteFormat.string(client.used))
-                    .font(Theme.number(13))
+                    .font(Theme.figure(13))
                     .frame(minWidth: 64, alignment: .trailing)
 
                 Button {

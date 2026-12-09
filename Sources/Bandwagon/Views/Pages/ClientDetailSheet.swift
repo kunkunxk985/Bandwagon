@@ -86,7 +86,7 @@ struct ClientDetailSheet: View {
                     )
                 } else if let notice {
                     Label(notice, systemImage: "checkmark.circle.fill")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(Theme.ui(12.5, weight: .medium))
                         .foregroundStyle(Theme.success)
                 }
             }
@@ -98,7 +98,7 @@ struct ClientDetailSheet: View {
                     ProgressView()
                         .controlSize(.small)
                     Text("正在提交到面板…")
-                        .font(.system(size: 12))
+                        .font(Theme.ui(12))
                         .foregroundStyle(Theme.secondaryText)
                 }
                 Spacer()
@@ -120,10 +120,10 @@ struct ClientDetailSheet: View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(client.name)
-                    .font(.custom(AppFonts.ui, size: 17).weight(.semibold))
+                    .font(Theme.ui(17, weight: .semibold))
                     .lineLimit(1)
                 Text(subtitle(client))
-                    .font(.system(size: 12))
+                    .font(Theme.ui(12))
                     .foregroundStyle(Theme.secondaryText)
                     .lineLimit(1)
                     .textSelection(.enabled)
@@ -157,7 +157,7 @@ struct ClientDetailSheet: View {
                 .font(Theme.label)
                 .foregroundStyle(Theme.secondaryText)
             Text(value)
-                .font(Theme.number(19))
+                .font(Theme.number(20))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(detail ?? " ")
@@ -179,7 +179,7 @@ struct ClientDetailSheet: View {
                 SubscriptionLinkSkeleton()
             case .unavailable(let reason):
                 Text(reason)
-                    .font(.system(size: 12.5))
+                    .font(Theme.ui(12.5))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             case .ready(let links):
@@ -200,7 +200,7 @@ struct ClientDetailSheet: View {
                         .frame(width: 120, height: 120)
                     VStack(alignment: .leading, spacing: 10) {
                         Text(current.format.hint)
-                            .font(.system(size: 11.5))
+                            .font(Theme.ui(11.5))
                             .foregroundStyle(Theme.secondaryText)
                         Text(url)
                             .font(.system(size: 12, design: .monospaced))
@@ -297,10 +297,10 @@ struct ClientDetailSheet: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(Theme.ui(13, weight: .medium))
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 11.5))
+                        .font(Theme.ui(11.5))
                         .foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -325,7 +325,7 @@ struct ClientDetailSheet: View {
                             .disabled(form.unlimited)
                             .multilineTextAlignment(.trailing)
                         Text("GB")
-                            .font(.system(size: 12.5))
+                            .font(Theme.ui(12.5))
                             .foregroundStyle(Theme.secondaryText)
                         Toggle("不限", isOn: $form.unlimited)
                             .toggleStyle(.checkbox)
@@ -349,7 +349,7 @@ struct ClientDetailSheet: View {
             }
             if let days = client.delayedStartDays {
                 Text("当前设置为「首次使用后 \(days) 天到期」。只改配额不会影响它；改到期日会替换它。")
-                    .font(.system(size: 11.5))
+                    .font(Theme.ui(11.5))
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
