@@ -111,16 +111,17 @@ struct TrafficHistoryChart: View {
 
     private var chart: some View {
         Chart {
-            // Stacked, not overlaid. A relay moves nearly equal traffic each way, so
-            // as two lines the series sat on top of each other and conveyed nothing.
-            // The silhouette is now the combined transfer, download as the lower band.
+            // Two translucent series areas from the baseline, one per
+            // direction (H3): the fills carry each series' colour, so the
+            // areas are distinguishable without the lines. The lines still
+            // carry the dash encoding — solid download, dashed upload.
             ForEach(visibleBuckets) { bucket in
                 AreaMark(
                     x: .value("时间", bucket.date),
                     yStart: .value("基线", 0),
                     yEnd: .value("下载", Double(bucket.inbound))
                 )
-                .foregroundStyle(Theme.altitudeArea)
+                .foregroundStyle(Theme.downloadArea)
                 .interpolationMethod(.linear)
 
                 AreaMark(
@@ -128,7 +129,7 @@ struct TrafficHistoryChart: View {
                     yStart: .value("基线", 0),
                     yEnd: .value("上传", Double(bucket.outbound))
                 )
-                .foregroundStyle(Theme.altitudeArea)
+                .foregroundStyle(Theme.uploadArea)
                 .interpolationMethod(.linear)
             }
 
@@ -176,7 +177,7 @@ struct TrafficHistoryChart: View {
         .chartYAxis {
             AxisMarks(position: .leading, values: .automatic(desiredCount: 5)) { value in
                 AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
-                    .foregroundStyle(Theme.hairline)
+                    .foregroundStyle(Theme.border)
                 if let bytes = value.as(Double.self) {
                     AxisValueLabel {
                         Text(TrafficChartData.axisLabel(bytes))
@@ -190,7 +191,7 @@ struct TrafficHistoryChart: View {
         .chartXAxis {
             AxisMarks(values: xAxisDates) { _ in
                 AxisTick(stroke: StrokeStyle(lineWidth: 1))
-                    .foregroundStyle(Theme.border)
+                    .foregroundStyle(Color.primary.opacity(0.14))
             }
         }
         .chartPlotStyle { plot in

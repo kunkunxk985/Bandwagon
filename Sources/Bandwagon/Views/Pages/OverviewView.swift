@@ -228,8 +228,7 @@ struct OverviewView: View {
     }
 
     private func topClientsCard(_ clients: [Client]) -> some View {
-        let maxUsed = clients.map { $0.used ?? 0 }.max() ?? 0
-        return Panel(padding: 0, fillsHeight: true) {
+        Panel(padding: 0, fillsHeight: true) {
             PanelHeader(title: "用量最高的客户端") {
                 PanelLink(title: "查看全部") { selectedTab = .clients }
             }
@@ -243,7 +242,7 @@ struct OverviewView: View {
                         CardDivider()
                             .padding(.leading, 20)
                     }
-                    TopClientRow(rank: index + 1, client: client, maxUsed: maxUsed)
+                    TopClientRow(rank: index + 1, client: client)
                 }
             }
             .padding(.bottom, 6)
@@ -315,15 +314,9 @@ private struct TopClientRow: View {
     @Environment(AppModel.self) private var model
     let rank: Int
     let client: Client
-    let maxUsed: Int
 
     @State private var copied = false
     @State private var hovered = false
-
-    private var fraction: Double {
-        guard maxUsed > 0 else { return 0 }
-        return min(1, max(0, Double(client.used ?? 0) / Double(maxUsed)))
-    }
 
     var body: some View {
         // A real button, not a tap gesture: the row is keyboard-focusable
@@ -349,13 +342,9 @@ private struct TopClientRow: View {
                     // Tinted pills are wider than the old dot-and-word ones.
                     .frame(width: 60, alignment: .leading)
 
-                // Single accent colour: the state beside the name already carries risk,
-                // so colouring the bars too only added noise to the first screen.
-                // 6pt, not the 4pt default, and wider: at 4 the bars vanished
-                // beside the pill and the figure.
-                UsageBar(value: fraction, tint: Theme.accent, height: 6)
-                    .frame(minWidth: 36, maxWidth: 72)
-
+                // No utilisation bar: with unlimited quotas the bar measured
+                // nothing — every row but the first collapsed to a dot — so
+                // the figure is the whole story.
                 Text(ByteFormat.string(client.used))
                     .font(Theme.figure(13))
                     .frame(minWidth: 64, alignment: .trailing)

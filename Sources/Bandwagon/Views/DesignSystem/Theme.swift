@@ -78,14 +78,28 @@ enum Theme {
         startPoint: .top, endPoint: .bottom
     )
 
-    /// Area fill for the traffic chart: the same gradient fading 0.25 → 0.
-    /// The lines keep series2/accent so the two directions stay distinct.
-    static let altitudeArea = LinearGradient(
-        stops: altitudeHeroStops.enumerated().map { index, stop in
-            .init(color: dynamic(light: stop.light, dark: stop.dark).opacity(0.25 * (1 - Double(index) / 3)), location: Double(index) / 3)
-        },
-        startPoint: .top, endPoint: .bottom
-    )
+    /// Per-series area fills for the traffic chart (H3): each direction gets
+    /// its own series colour fading to transparent, so the two areas are
+    /// distinguishable without the lines. Opacity starts at 0.18 in light
+    /// mode and 0.35 in dark (M5) — the old shared altitude fill at 0.25
+    /// was near-invisible on the dark panel.
+    /// Hex pairs mirror `series2` / `accent` above; keep them in step.
+    static let downloadArea = areaGradient(light: 0x14A39A, dark: 0x3CC7BC, lightOpacity: 0.18, darkOpacity: 0.35)
+    static let uploadArea = areaGradient(light: 0x2F6BEB, dark: 0x5B8DF6, lightOpacity: 0.18, darkOpacity: 0.35)
+
+    /// One series colour fading top → transparent, with a per-appearance
+    /// starting opacity: a single alpha cannot be both faint on white and
+    /// visible on the dark panel.
+    private static func areaGradient(light: UInt32, dark: UInt32, lightOpacity: CGFloat, darkOpacity: CGFloat) -> LinearGradient {
+        let top = Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return NSColor(hex: isDark ? dark : light).withAlphaComponent(isDark ? darkOpacity : lightOpacity)
+        })
+        return LinearGradient(
+            stops: [.init(color: top, location: 0), .init(color: .clear, location: 1)],
+            startPoint: .top, endPoint: .bottom
+        )
+    }
 
     /// Text on the hero gradient: dark ink in light mode (worst stop 5.08:1),
     /// white in dark mode (worst stop 9.17:1). Threshold from the plan:

@@ -35,29 +35,31 @@ struct ContentView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            splitView
-            ShellStatusBar()
-        }
+        splitView
     }
 
     private var splitView: some View {
         NavigationSplitView {
             sidebar
         } detail: {
-            ZStack {
-                pageBackground
-                Group {
-                    switch tab {
-                    case .overview: OverviewView(selectedTab: $tab)
-                    case .vps: VPSView(selectedTab: $tab)
-                    case .clients: ClientsView(selectedTab: $tab)
-                    case .settings: SettingsView()
+            VStack(spacing: 0) {
+                ZStack {
+                    pageBackground
+                    Group {
+                        switch tab {
+                        case .overview: OverviewView(selectedTab: $tab)
+                        case .vps: VPSView(selectedTab: $tab)
+                        case .clients: ClientsView(selectedTab: $tab)
+                        case .settings: SettingsView()
+                        }
                     }
+                    // A plain cross-fade; sliding whole pages was more motion than a tab
+                    // switch deserves.
+                    .transition(.opacity)
                 }
-                // A plain cross-fade; sliding whole pages was more motion than a tab
-                // switch deserves.
-                .transition(.opacity)
+                // The status bar lives under the content only: the sidebar runs
+                // full height to the window bottom, so no seam sits beneath it.
+                ShellStatusBar()
             }
             // No painted toolbar background: the system material is left in place so the
             // window buttons sit on the sidebar's surface. Painting the canvas colour
