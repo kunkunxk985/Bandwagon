@@ -48,7 +48,11 @@ struct ClientDetailSheet: View {
             }
         }
         .frame(width: 540)
-        .background(Theme.surface)
+        // No painted background here: the sheet rides on the macOS 26
+        // system sheet material, so the content beneath shows through.
+        // The QR code keeps its own white plate (a phone camera has to
+        // read it in dark mode too) and the inner panels keep their
+        // translucent fills — only the sheet-wide opaque slab goes.
         .confirmationDialog(
             pending?.title ?? "",
             isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil; pendingEnable = nil } }),
