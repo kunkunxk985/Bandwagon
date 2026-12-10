@@ -735,10 +735,18 @@ struct UICompositionRegression {
             overview.contains(".glassEffect(.regular") &&
             overview.contains("Theme.altitudeHero") &&
             !overview.contains(".glassEffect(.clear") &&
+            shellStatusBar.contains(".glassEffect(.regular") &&
+            !shellStatusBar.contains(".glassEffect(.clear") &&
+            !shellStatusBar.contains("Theme.canvas") &&
             !clients.contains("glassEffect") &&
             !vps.contains("glassEffect") &&
             !trafficChart.contains("glassEffect"),
-            "Liquid Glass belongs on the overview hero only, regular variant over the altitude gradient; client rows, the VPS page and charts stay flat"
+            "Liquid Glass lives on the floating layer only: the overview hero and the shell status bar, regular variant; client rows, the VPS page and charts stay flat"
+        )
+        require(
+            !detail.contains(".background(Theme.surface)") &&
+            !detail.contains("glassEffect"),
+            "The client detail sheet paints no opaque fill of its own, so the macOS 26 system sheet material shows through; it adds no glassEffect on top of that material"
         )
         require(
             packageApp.contains("fetch-fonts.sh") &&
