@@ -117,6 +117,23 @@ struct OverviewView: View {
         }
     }
 
+    /// Today's used total for the hero's middle stats, from the same daily
+    /// buckets the mini card draws. Nil before today's first sample, so the
+    /// hero simply shows fewer cells instead of a zero.
+    private var heroToday: String? {
+        guard let points = model.overview.bwhHistory,
+              let total = TrafficChartData.todayTotal(from: points) else { return nil }
+        return TrafficChartData.valueLabel(total)
+    }
+
+    /// Forecast daily average for the hero's middle stats. Nil without a
+    /// forecast; the strip below states the same number in its detail line,
+    /// at a different level of the card.
+    private var heroDailyAverage: String? {
+        guard let forecast = model.forecast else { return nil }
+        return TrafficChartData.valueLabel(forecast.dailyAverageBytes)
+    }
+
     private var heroCard: some View {
         let progress = (model.overview.bwh?.usedPercent ?? 0) / 100
         // The hero is the one glass surface in the app (macOS 26 Liquid Glass).
@@ -131,9 +148,10 @@ struct OverviewView: View {
         // The gradient runs at 0.55 over the surface: at full strength it read
         // as a solid blue slab, and the glass only needs a tint to refract.
         // 16 radius, not the panel 12: the signature card earns a softer
-        // corner. The forecast strip carries no wash of its own on the
-        // gradient — a hairline separates it from the numbers, so it never
-        // reads as a second band inside the glass.
+        // corner. The forecast strip carries a 10% verdict wash on the
+        // gradient — the old band-less strip was invisible against the hero
+        // fill (measured on the user's screenshots: hero #28324a vs strip
+        // #272f46), and the hairline alone never separated it.
         // 24, not the standard 20: the hero is the one card that earns extra
         // air, and it is also the one card on the altitude gradient (5.0).
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -150,19 +168,10 @@ struct OverviewView: View {
                     reset: ByteFormat.daysLeft(resetAt: model.overview.bwh?.resetAt),
                     resetDate: ByteFormat.resetDate(model.overview.bwh?.resetAt),
                     tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict),
-                    onGradient: true
+                    onGradient: true,
+                    today: heroToday,
+                    dailyAverage: heroDailyAverage
                 )
-                if let fetchedAt = model.overview.fetchedAt {
-                    // Same relative-age label as the toolbar, ticking so it
-                    // stays honest while the window sits open. Absent when
-                    // there is no fetched data yet, so nothing shows pre-load.
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(ContentView.updatedLabel(fetchedAt, now: context.date))
-                            .font(Theme.label)
-                            .foregroundStyle(Theme.tertiaryText)
-                            .monospacedDigit()
-                    }
-                }
                 if let forecast = model.forecast {
                     Rectangle()
                         .fill(Theme.altitudeHeroText.opacity(0.2))

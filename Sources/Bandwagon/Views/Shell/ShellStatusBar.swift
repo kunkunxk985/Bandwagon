@@ -21,12 +21,21 @@ struct ShellStatusBar: View {
         .frame(height: 27)
         // The bar is a floating functional surface, so it wears the same
         // Liquid Glass as the overview hero — .regular, because the status
-        // text has to stay legible over whatever sits beneath it. No
-        // painted fill underneath and no hairline on top: the glass draws
-        // its own edge, and the scroll edge effect replaces the solid
-        // strip. The dot keeps its semantic colour — a status indicator
-        // is the one place colour on glass is allowed.
+        // text has to stay legible over whatever sits beneath it. The glass
+        // sits on an elevated fill at 55% (the hero's under-glass trick):
+        // without it the glass vanished into the canvas in dark mode —
+        // measured on the user's screenshots the bar read #101112 against a
+        // #111214 background. A 1pt hairline on the top edge keeps the edge
+        // clean where the glass meets the content. The dot keeps its
+        // semantic colour — a status indicator is the one place colour on
+        // glass is allowed.
+        .background(Theme.elevated.opacity(0.55), in: Rectangle())
         .glassEffect(.regular, in: Rectangle())
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(Theme.hairline)
+                .frame(height: 1)
+        }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(state.text)
     }

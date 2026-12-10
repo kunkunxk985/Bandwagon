@@ -211,6 +211,10 @@ struct UsageHero: View {
     /// use the gradient foreground and the ring gets the stronger track.
     /// False everywhere else (VPS hero), where the flat surface rules apply.
     var onGradient = false
+    /// Today's used total, when the history has a sample from today.
+    var today: String? = nil
+    /// Forecast daily average, when a forecast exists.
+    var dailyAverage: String? = nil
 
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
@@ -231,13 +235,29 @@ struct UsageHero: View {
             }
             .layoutPriority(1)
 
-            Spacer(minLength: 16)
-
+            // One flexible stat row: 今日 and 日均 fill the middle when
+            // available, and the cells share the width evenly, so the hero
+            // has no dead band between the used block and the remaining /
+            // reset cells. With neither stat the row is just the two end
+            // cells, spread the same way.
             HStack(spacing: 0) {
+                if let today {
+                    UsageHeroMetric(title: "今日", value: today, onGradient: onGradient)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    StatDivider(height: 40)
+                }
+                if let dailyAverage {
+                    UsageHeroMetric(title: "日均", value: dailyAverage, onGradient: onGradient)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    StatDivider(height: 40)
+                }
                 UsageHeroMetric(title: "剩余", value: remaining, onGradient: onGradient)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 StatDivider(height: 40)
                 UsageHeroMetric(title: "距重置", value: reset, detail: resetDate, onGradient: onGradient)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .frame(maxWidth: .infinity)
         }
     }
 }
@@ -255,6 +275,7 @@ private struct UsageHeroMetric: View {
                 .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
             Text(value)
                 .font(Theme.number(22))
+                .minimumScaleFactor(0.85)
                 .lineLimit(1)
             Text(detail ?? " ")
                 .font(Theme.label)
@@ -262,8 +283,8 @@ private struct UsageHeroMetric: View {
                 .monospacedDigit()
                 .lineLimit(1)
         }
-        .frame(minWidth: 96, alignment: .leading)
-        .padding(.horizontal, 20)
+        .frame(minWidth: 80, alignment: .leading)
+        .padding(.horizontal, 12)
     }
 }
 

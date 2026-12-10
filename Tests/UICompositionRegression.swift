@@ -81,6 +81,11 @@ struct UICompositionRegression {
             "Settings cards keep titles, field labels, pills, and actions, without gray helper captions"
         )
         require(
+            settings.contains(".frame(maxWidth: 720, alignment: .leading)") &&
+            !settings.contains(".frame(maxWidth: .infinity, alignment: .center)"),
+            "Settings must sit on the page grid, leading-aligned in its 720pt column, not centred in a void"
+        )
+        require(
             !overview.contains("action: {},") && !clients.contains("action: {},"),
             "Loading states must not create empty action buttons"
         )
@@ -111,9 +116,15 @@ struct UICompositionRegression {
         )
         require(
             sharedComponents.contains("struct UsageHero: View") &&
+            sharedComponents.contains("var today: String? = nil") &&
+            sharedComponents.contains("var dailyAverage: String? = nil") &&
             overview.contains("UsageHero(") &&
-            vps.contains("UsageHero("),
-            "Overview and VPS must share a full-width quota composition without dead space"
+            overview.contains("today: heroToday") &&
+            overview.contains("dailyAverage: heroDailyAverage") &&
+            vps.contains("UsageHero(") &&
+            vps.contains("today: heroToday") &&
+            vps.contains("dailyAverage: heroDailyAverage"),
+            "Overview and VPS must share a full-width quota composition without dead space: the middle carries 今日 and 日均 stats between the used block and the remaining/reset metrics"
         )
         let loadedStart = vps.range(of: "private var loadedSections")?.lowerBound ?? vps.endIndex
         let loaded = vps[loadedStart...]
@@ -125,6 +136,10 @@ struct UICompositionRegression {
             (loadedBody.range(of: "historyCard")?.upperBound ?? loadedBody.startIndex) <
             (loadedBody.range(of: "systemCard")?.lowerBound ?? loadedBody.startIndex),
             "VPS must show the usage hero, then the traffic trend, then system specs"
+        )
+        require(
+            vps.contains("stride(from: 0, to: specItems.count, by: 3)"),
+            "System specs must use three columns so the card reads dense instead of half-empty"
         )
         let skeleton = try source("Sources/Bandwagon/Views/DesignSystem/LoadingSkeleton.swift")
         let skeletonStart = skeleton.range(of: "struct VPSLoadingSkeleton")?.lowerBound ?? skeleton.endIndex
@@ -426,6 +441,10 @@ struct UICompositionRegression {
             !overview.contains("model.overview.budget"),
             "Both quota heroes must state whether the cycle will overrun, from the forecast rather than a dead Budget"
         )
+        require(
+            forecastViews.contains("forecast.verdict.tint.opacity(0.10)"),
+            "The forecast strip on the hero gradient must carry a real tinted wash, measurably lighter than the gradient beneath it — the old band-less strip was invisible against the hero fill"
+        )
 
         // A monitoring panel that blanks itself on a transient failure is worse than
         // one that shows stale numbers and says so.
@@ -583,6 +602,8 @@ struct UICompositionRegression {
             !clients.contains("trafficCell") &&
             !clients.contains("VStack(alignment: .trailing") &&
             clients.contains("client.quotaLabel") &&
+            clients.contains("struct QuotaCell: View") &&
+            clients.contains("\"不限\"") &&
             !clients.contains("expiryLabel") &&
             !clients.contains("到期") &&
             clients.contains("ByteFormat.string(client.used)") &&
@@ -596,7 +617,7 @@ struct UICompositionRegression {
             models.contains("return \"∞\"") &&
             occurrences(of: "ClientColumnLayout {", in: clients) == 2 &&
             occurrences(of: "ClientColumnLayout {", in: skeleton) == 2,
-            "The usage column shows total used traffic; quota stays in its own column"
+            "The usage column shows total used traffic; quota stays in its own column — a capped client shows a cap-relative mini bar with its cap figure, an unlimited client reads as quiet 不限 text instead of a column of ∞"
         )
         require(
             clients.contains("enum ClientRowTypography") &&
@@ -736,12 +757,14 @@ struct UICompositionRegression {
             overview.contains("Theme.altitudeHero") &&
             !overview.contains(".glassEffect(.clear") &&
             shellStatusBar.contains(".glassEffect(.regular") &&
+            shellStatusBar.contains("Theme.elevated.opacity(0.55)") &&
+            shellStatusBar.contains(".overlay(alignment: .top)") &&
             !shellStatusBar.contains(".glassEffect(.clear") &&
             !shellStatusBar.contains("Theme.canvas") &&
             !clients.contains("glassEffect") &&
             !vps.contains("glassEffect") &&
             !trafficChart.contains("glassEffect"),
-            "Liquid Glass lives on the floating layer only: the overview hero and the shell status bar, regular variant; client rows, the VPS page and charts stay flat"
+            "Liquid Glass lives on the floating layer only: the overview hero and the shell status bar, regular variant; the status bar carries an elevated fill under the glass plus a top edge, so the glass reads in dark mode instead of vanishing into the canvas; client rows, the VPS page and charts stay flat"
         )
         require(
             !detail.contains(".background(Theme.surface)") &&
@@ -757,7 +780,7 @@ struct UICompositionRegression {
             "Packaging must fetch the Fontshare kits at build time and copy them into the app bundle, failing loudly if a font is missing"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, and the shell status bar")
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, and quota bars")
     }
 
     private static func source(_ path: String) throws -> String {

@@ -333,6 +333,42 @@ private enum ClientRowTypography {
     static let size: CGFloat = 13
 }
 
+/// Quota column: a capped client shows its cap figure over a small
+/// cap-relative bar; an unlimited client reads as quiet 不限 text. The old
+/// column printed ∞ down every row — a glyph that said nothing nineteen
+/// times over. Not UsageBar: that bar measures cycle usage, this one
+/// measures the cap, and the two must never be confused.
+private struct QuotaCell: View {
+    let client: Client
+
+    var body: some View {
+        if let total = client.total, total > 0 {
+            let fraction = min(1, max(0, Double(client.used ?? 0) / Double(total)))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(client.quotaLabel)
+                    .font(Theme.figure(ClientRowTypography.size, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.fill)
+                    GeometryReader { proxy in
+                        Capsule()
+                            .fill(UsageTint.color(for: fraction))
+                            .frame(width: proxy.size.width * fraction)
+                    }
+                }
+                .frame(height: 4)
+            }
+        } else {
+            Text("不限")
+                .font(Theme.figure(ClientRowTypography.size, weight: .medium))
+                .foregroundStyle(Theme.tertiaryText)
+                .lineLimit(1)
+        }
+    }
+}
+
 struct ClientRow: View {
     @Environment(AppModel.self) private var model
     let client: Client
@@ -377,11 +413,7 @@ struct ClientRow: View {
 
                 usageLine
 
-                Text(client.quotaLabel)
-                    .font(Theme.figure(ClientRowTypography.size, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
+                QuotaCell(client: client)
                     .frame(width: CGFloat(ClientColumnShare.quotaFigureWidth), alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .help("配额上限")

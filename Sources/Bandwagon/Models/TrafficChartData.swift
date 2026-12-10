@@ -153,6 +153,16 @@ struct TrafficSummary: Equatable {
 }
 
 enum TrafficChartData {
+    /// Today's combined (download + upload) total from the raw history
+    /// points, or nil when the newest sample is not from today. Uses the
+    /// same daily bucketing the mini card draws, so the hero's 今日 can
+    /// never disagree with the chart's.
+    static func todayTotal(from points: [HistoryPoint], calendar: Calendar = .current) -> Int? {
+        let buckets = dailyBuckets(from: samples(from: points), calendar: calendar)
+        guard let last = buckets.last, calendar.isDateInToday(last.day) else { return nil }
+        return saturatingAdd(last.inbound, last.outbound)
+    }
+
     static func samples(from points: [HistoryPoint]) -> [TrafficSample] {
         var byTimestamp: [Int: TrafficSample] = [:]
         for point in points {

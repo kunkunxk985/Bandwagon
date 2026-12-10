@@ -1,10 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// Design tokens. The look is a quiet data dashboard: a neutral canvas, flat white
-/// panels drawn with a single hairline border, no glass, no gradients, no shadows.
-/// Hierarchy comes from type — large tabular numbers over small secondary labels —
-/// rather than from decoration. Every colour has a light and a dark value.
+/// Design tokens. The look is a quiet data dashboard: hierarchy comes from
+/// type — large tabular numbers over small secondary labels — and from a
+/// four-rung dark surface ladder (canvas → surface → elevated) with a
+/// hairline border on every panel, not from decoration. No glass in the
+/// content layer, no gradients on panels, no shadows. Every colour has a
+/// light and a dark value; the dark ladder is pinned in L* by
+/// ContrastRegression so cards visibly lift off the window.
 ///
 /// Window plumbing lives in `WindowChrome.swift`, full-page and inline status
 /// surfaces in `StatusViews.swift`, and the presentation rules for model types in
@@ -39,16 +42,23 @@ enum Theme {
     static let pillDangerText = dynamic(light: 0xB3261E, dark: 0xF26B6B)
     static let pillAccentText = dynamic(light: 0x1F56C9, dark: 0x7FA8F8)
 
-    /// Window canvas behind the panels.
-    static let canvas = dynamic(light: 0xF5F6F8, dark: 0x131416)
-    /// Panel fill.
-    static let surface = dynamic(light: 0xFFFFFF, dark: 0x1B1C1F)
-    /// Panel border and table rules.
-    static let border = Color.primary.opacity(0.085)
+    /// Window canvas behind the panels. Dark #0B0C0E sits 8.9 L* below
+    /// the dark surface — the old #131416 was only 4.0 L* below it, so
+    /// cards never lifted off the window.
+    static let canvas = dynamic(light: 0xF5F6F8, dark: 0x0B0C0E)
+    /// Panel fill. Dark #1E2025, 4.8 L* below the elevated rung.
+    static let surface = dynamic(light: 0xFFFFFF, dark: 0x1E2025)
+    /// Floating fill: the rung above a panel. The status bar's under-glass
+    /// fill and any hover fill that must read on a panel. Light mode needs
+    /// no extra rung — white on white is separated by the border.
+    static let elevated = dynamic(light: 0xFFFFFF, dark: 0x282A30)
+    /// Panel border and table rules. Dark needs a stronger white edge
+    /// (12%) than light's black edge (8.5%) to read at all.
+    static let border = adaptiveOpacity(light: 0.085, dark: 0.12)
     /// Separators inside a panel.
-    static let hairline = Color.primary.opacity(0.065)
+    static let hairline = adaptiveOpacity(light: 0.065, dark: 0.10)
     /// Track behind bars and meters; also hover and inset fills.
-    static let fill = Color.primary.opacity(0.055)
+    static let fill = adaptiveOpacity(light: 0.055, dark: 0.08)
 
     /// Small-text greys with real contrast in both modes. System `.secondary`
     /// / `.tertiary` fall to ≈3.9:1 / ≈2.4:1 in light mode and ≈3.8:1 for
@@ -159,6 +169,16 @@ enum Theme {
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             return NSColor(hex: isDark ? dark : light)
+        })
+    }
+
+    /// Opacity that differs by appearance: `Color.primary.opacity()` is
+    /// one value for both modes, but dark panels need a stronger white
+    /// edge and a stronger track to read at all.
+    private static func adaptiveOpacity(light: CGFloat, dark: CGFloat) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return NSColor.labelColor.withAlphaComponent(isDark ? dark : light)
         })
     }
 }

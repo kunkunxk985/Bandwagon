@@ -114,8 +114,10 @@ struct SettingsView: View {
             .padding(.horizontal, Theme.pagePadding)
             .padding(.top, 4)
             .padding(.bottom, Theme.pagePadding)
-            .frame(maxWidth: 720)
-            .frame(maxWidth: .infinity, alignment: .center)
+            // Leading-aligned in the same 720pt column: the old centred
+            // column floated in a void on wide windows. The left edge now
+            // sits on the page grid with the other pages.
+            .frame(maxWidth: 720, alignment: .leading)
         }
         .navigationTitle("设置")
         .background {

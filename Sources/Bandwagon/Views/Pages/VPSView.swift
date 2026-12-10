@@ -91,6 +91,18 @@ struct VPSView: View {
 
     // MARK: - 用量概览
 
+    /// Same middle stats as the overview hero, from the same sources.
+    private var heroToday: String? {
+        guard let points = model.overview.bwhHistory,
+              let total = TrafficChartData.todayTotal(from: points) else { return nil }
+        return TrafficChartData.valueLabel(total)
+    }
+
+    private var heroDailyAverage: String? {
+        guard let forecast = model.forecast else { return nil }
+        return TrafficChartData.valueLabel(forecast.dailyAverageBytes)
+    }
+
     private var heroCard: some View {
         let progress = (bwh?.usedPercent ?? 0) / 100
         return Panel(padding: 24) {
@@ -103,7 +115,9 @@ struct VPSView: View {
                     remaining: ByteFormat.string(remaining),
                     reset: ByteFormat.daysLeft(resetAt: bwh?.resetAt),
                     resetDate: ByteFormat.resetDate(bwh?.resetAt),
-                    tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict)
+                    tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict),
+                    today: heroToday,
+                    dailyAverage: heroDailyAverage
                 )
                 if let forecast = model.forecast {
                     ForecastStrip(forecast: forecast)
@@ -114,11 +128,12 @@ struct VPSView: View {
 
     // MARK: - 系统概况
 
-    /// Spec sheet: label-over-value cells in two columns, rows split by hairlines.
+    /// Spec sheet: label-over-value cells in three columns, rows split by hairlines.
+    /// Three across, not two: the two-column sheet left half the card empty.
     /// Health stays beside the page title; host, IP, and location live in these cells.
     private var systemCard: some View {
-        let rows = stride(from: 0, to: specItems.count, by: 2).map { start in
-            Array(specItems[start..<min(start + 2, specItems.count)])
+        let rows = stride(from: 0, to: specItems.count, by: 3).map { start in
+            Array(specItems[start..<min(start + 3, specItems.count)])
         }
         return Panel(padding: 0) {
             PanelHeader(title: "系统概况")
@@ -135,12 +150,14 @@ struct VPSView: View {
                     ForEach(row) { item in
                         InfoCell(icon: item.icon, title: item.title, value: item.value, barFraction: item.fraction)
                     }
-                    if row.count == 1 {
+                    // Pad a short last row with clear cells so its columns
+                    // stay on the same grid as the full rows.
+                    ForEach(0..<(3 - row.count), id: \.self) { _ in
                         Color.clear.frame(maxWidth: .infinity)
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.vertical, 14)
+                .padding(.vertical, 10)
             }
         }
     }
