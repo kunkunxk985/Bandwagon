@@ -88,6 +88,16 @@ extension TrafficForecast.Verdict {
         }
     }
 
+    /// Text/icon counterpart to `tint` for small glyphs on a panel: the
+    /// base colours read 3.1–3.5:1 in light mode (Batch F).
+    var textTint: Color {
+        switch self {
+        case .safe: return ClientState.online.textColor
+        case .tight: return ClientState.warn.textColor
+        case .over: return ClientState.off.textColor
+        }
+    }
+
     var icon: String {
         switch self {
         case .safe: return "checkmark.circle.fill"
@@ -115,6 +125,18 @@ extension ClientState {
         case .warn: .warning
         case .off: .danger
         case .idle: .neutral
+        }
+    }
+
+    /// The state colour as small text: the pill text variants, which
+    /// hold ≥4.5:1 in light mode where the base colours read 3.1–3.5:1
+    /// (Batch F). Dots, bars and washes keep `swiftColor`.
+    var textColor: Color {
+        switch self {
+        case .online: Theme.pillSuccessText
+        case .warn: Theme.pillWarningText
+        case .off: Theme.pillDangerText
+        case .idle: Theme.tertiaryText
         }
     }
 }

@@ -20,7 +20,7 @@ struct BandwagonFailureBanner: View {
             title: failure.staleTitle,
             message: failure.message,
             icon: failure.icon,
-            tint: Theme.warning,
+            tint: Theme.pillWarningText,
             actionTitle: failure.actionTitle,
             action: {
                 failure.resolve(

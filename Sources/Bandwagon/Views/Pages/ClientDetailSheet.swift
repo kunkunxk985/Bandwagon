@@ -97,14 +97,14 @@ struct ClientDetailSheet: View {
                         title: "操作没有完成",
                         message: errorMessage,
                         icon: "exclamationmark.triangle.fill",
-                        tint: Theme.warning
+                        tint: Theme.pillWarningText
                     )
                 } else if let notice {
                     StatusBanner(
                         title: "操作已完成",
                         message: notice,
                         icon: "checkmark.circle.fill",
-                        tint: Theme.success
+                        tint: Theme.pillSuccessText
                     )
                 }
             }

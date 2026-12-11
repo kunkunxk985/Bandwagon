@@ -47,8 +47,11 @@ enum Theme {
 
     /// Window canvas behind the panels. Dark #0B0C0E sits 8.9 L* below
     /// the dark surface — the old #131416 was only 4.0 L* below it, so
-    /// cards never lifted off the window.
-    static let canvas = dynamic(light: 0xF5F6F8, dark: 0x0B0C0E)
+    /// cards never lifted off the window. Light #ECEEF2 sits 5.9 L*
+    /// below the white surface (Batch F; the old #F5F6F8 managed 3.1,
+    /// and the panel's bottom edge only 1.5). Increased contrast
+    /// deepens the light canvas one more step.
+    static let canvas = dynamic(light: 0xECEEF2, dark: 0x0B0C0E, lightContrast: 0xE2E5EB, darkContrast: 0x0B0C0E)
     /// Panel fill. Dark #1E2025, 4.8 L* below the elevated rung.
     static let surface = dynamic(light: 0xFFFFFF, dark: 0x1E2025)
     /// Floating fill: the rung above a panel. The status bar's under-glass
@@ -56,12 +59,14 @@ enum Theme {
     /// no extra rung — white on white is separated by the border.
     static let elevated = dynamic(light: 0xFFFFFF, dark: 0x282A30)
     /// Panel border and table rules. Dark needs a stronger white edge
-    /// (12%) than light's black edge (8.5%) to read at all.
-    static let border = adaptiveOpacity(light: 0.085, dark: 0.12)
+    /// (12%) than light's black edge (10%) to read at all.
+    static let border = adaptiveOpacity(light: 0.10, dark: 0.12, lightContrast: 0.20, darkContrast: 0.24)
     /// Separators inside a panel.
-    static let hairline = adaptiveOpacity(light: 0.065, dark: 0.10)
-    /// Track behind bars and meters; also hover and inset fills.
-    static let fill = adaptiveOpacity(light: 0.055, dark: 0.08)
+    static let hairline = adaptiveOpacity(light: 0.08, dark: 0.10, lightContrast: 0.16, darkContrast: 0.20)
+    /// Track behind bars and meters; also hover and inset fills. Light
+    /// matches dark at 8%: at the old 5.5% the light track stepped only
+    /// 4.9 L* off the surface against dark's 8.5 (Batch F, measured).
+    static let fill = adaptiveOpacity(light: 0.08, dark: 0.08, lightContrast: 0.14, darkContrast: 0.14)
 
     // MARK: Material layer (Batch I)
     //
@@ -99,10 +104,25 @@ enum Theme {
     static let panelShadowAmbient = dynamicAlpha(light: 0x000000, lightAlpha: 0.06, dark: 0x000000, darkAlpha: 0.16)
     /// Recessed surface inside a panel: expanded forms, editors, link
     /// blocks. Dark is elevated at 55% over surface, composited solid.
-    static let insetSurface = dynamic(light: 0xF2F3F6, dark: 0x24262B)
+    /// Light #E9EBF0 sits 5.3 L* below the panel bottom (Batch F; the
+    /// old #F2F3F6 managed 2.5 and read as panel-coloured).
+    static let insetSurface = dynamic(light: 0xE9EBF0, dark: 0x24262B, lightContrast: 0xDFE2E9, darkContrast: 0x2C2E34)
     /// Wash on a grouped/disclosure row under the pointer, and pressed.
-    static let rowHover = adaptiveOpacity(light: 0.035, dark: 0.06)
-    static let rowPressed = adaptiveOpacity(light: 0.055, dark: 0.09)
+    /// Light steps 4.5 / 6.6 L* off the surface (dark 6.3 / 9.4); the
+    /// old 3.5% hover stepped 3.1 and barely registered.
+    static let rowHover = adaptiveOpacity(light: 0.05, dark: 0.06, lightContrast: 0.10, darkContrast: 0.11)
+    static let rowPressed = adaptiveOpacity(light: 0.075, dark: 0.09, lightContrast: 0.14, darkContrast: 0.16)
+    /// Fill under the status bar's glass. Dark keeps the elevated-at-55%
+    /// trick (7.1 L* off the canvas); light needs a solid deeper grey —
+    /// elevated is white there, and white at 55% over the canvas
+    /// separated by 1.7 L*, so only the top hairline drew the band.
+    /// #D9DEE6 separates by 5.7 L* and still carries secondary text
+    /// at 5.2:1 (Batch F, measured).
+    static let statusBarUnderlay = dynamicAlpha(
+        light: 0xD9DEE6, lightAlpha: 1, dark: 0x282A30, darkAlpha: 0.55,
+        lightContrast: 0xCBD2DE, lightContrastAlpha: 1,
+        darkContrast: 0x282A30, darkContrastAlpha: 0.55
+    )
 
     // MARK: Control material (Batch I)
     //
@@ -110,12 +130,12 @@ enum Theme {
     // surface instead of each inventing a grey. Composites of white/black
     // overlays on `surface`, pinned solid so contrast is assertable.
 
-    static let controlSurface = dynamic(light: 0xF4F4F4, dark: 0x2E3034)
-    static let controlSurfaceHover = dynamic(light: 0xEEEEEE, dark: 0x34363B)
-    static let controlSurfacePressed = dynamic(light: 0xE8E8E8, dark: 0x2A2C30)
+    static let controlSurface = dynamic(light: 0xEFF0F2, dark: 0x2E3034, lightContrast: 0xE6E7EA, darkContrast: 0x36383E)
+    static let controlSurfaceHover = dynamic(light: 0xE6E7EA, dark: 0x34363B)
+    static let controlSurfacePressed = dynamic(light: 0xDEDFE3, dark: 0x2A2C30)
     /// Control outline: firmer than the panel border, a control has to
     /// read as one.
-    static let controlBorder = adaptiveOpacity(light: 0.10, dark: 0.14)
+    static let controlBorder = adaptiveOpacity(light: 0.10, dark: 0.14, lightContrast: 0.20, darkContrast: 0.26)
     /// Top inner highlight for controls, same light-from-above idea as
     /// `panelHighlight`, one step stronger.
     static let controlHighlight = LinearGradient(
@@ -153,7 +173,7 @@ enum Theme {
     /// Segmented control track and its selected block. The selected block
     /// is a lifted neutral surface with an accent glyph, not a saturated
     /// system-blue slab.
-    static let segmentedTrack = adaptiveOpacity(light: 0.06, dark: 0.07)
+    static let segmentedTrack = adaptiveOpacity(light: 0.075, dark: 0.07, lightContrast: 0.13, darkContrast: 0.13)
     static let segmentedSelected = dynamic(light: 0xFFFFFF, dark: 0x34363D)
     /// Keyboard focus ring colour; 2pt wide, offset 1pt at the use site.
     static let focusRing = accent.opacity(0.85)
@@ -231,14 +251,17 @@ enum Theme {
     )
     /// Pressed wash on an unselected sidebar row: the hover fill deepened
     /// by four points.
-    static let sidebarPressed = adaptiveOpacity(light: 0.095, dark: 0.12)
+    static let sidebarPressed = adaptiveOpacity(light: 0.11, dark: 0.12, lightContrast: 0.17, darkContrast: 0.18)
 
     /// Small-text greys with real contrast in both modes. System `.secondary`
     /// / `.tertiary` fall to ≈3.9:1 / ≈2.4:1 in light mode and ≈3.8:1 for
     /// tertiary in dark mode — too dim for 11–12pt text. These hold ≥4.5:1
-    /// (secondary) and ≥4.3:1 (tertiary) on both surfaces; measured, not guessed.
-    static let secondaryText = dynamic(light: 0x616161, dark: 0xC6C6C6)
-    static let tertiaryText = dynamic(light: 0x737373, dark: 0x9F9F9F)
+    /// on the light canvas, surface, panel gradient and inset surface
+    /// (Batch F deepened the light pair when the canvas deepened;
+    /// tertiary was 4.38:1 on the old canvas), ≥4.5/4.3:1 in dark, and
+    /// the increased-contrast variants clear 7:1 / 6:1. Measured, not guessed.
+    static let secondaryText = dynamic(light: 0x595959, dark: 0xC6C6C6, lightContrast: 0x4A4A4A, darkContrast: 0xDEDEDE)
+    static let tertiaryText = dynamic(light: 0x686868, dark: 0x9F9F9F, lightContrast: 0x525252, darkContrast: 0xBDBDBD)
 
     // MARK: Altitude gradients (5.0)
 
@@ -289,9 +312,17 @@ enum Theme {
     /// L ≤ 0.18 white, L ≥ 0.22 ink — no altitude stop falls in between.
     static let altitudeHeroText = dynamic(light: 0x131416, dark: 0xFFFFFF)
 
-    /// Ring track on the hero gradient. The normal `fill` (primary 5.5%) is
-    /// too faint on a saturated blue; 14% reads in both modes.
+    /// Ring track on the hero gradient. The normal `fill` is too faint
+    /// on a saturated blue; 14% reads in both modes.
     static let altitudeHeroTrack = Color.primary.opacity(0.14)
+
+    /// Forecast strip wash on the light hero gradient. The verdict tint
+    /// cannot separate there — safe green sits 0.4 L* off the gradient's
+    /// foot at any opacity, same luminance, neighbouring hue — so the
+    /// light strip lightens with white instead (18% steps 7.6 L* at the
+    /// foot and lifts the ink headline to 6.6:1). Dark keeps the tint
+    /// wash, which steps 3.5–5.4 L* there. Only read in light mode.
+    static let altitudeHeroWash = dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.18, dark: 0xFFFFFF, darkAlpha: 0)
 
     // MARK: Shape and spacing
 
@@ -433,20 +464,51 @@ enum Theme {
         .custom(AppFonts.display, size: size).weight(weight)
     }
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
+    /// Whether the system Increase Contrast setting is on. Read inside
+    /// the colour providers at draw time: the app pins a concrete
+    /// aqua/darkAqua appearance (see WindowChrome), so the appearance
+    /// handed to a provider never carries the high-contrast variant —
+    /// the workspace flag is the only signal. AppearanceBridge watches
+    /// the accessibility-options notification and forces a redraw when
+    /// it flips.
+    private static var increasedContrast: Bool {
+        NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+    }
+
+    private static func dynamic(
+        light: UInt32, dark: UInt32,
+        lightContrast: UInt32? = nil, darkContrast: UInt32? = nil
+    ) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return NSColor(hex: isDark ? dark : light)
+            let hex: UInt32
+            switch (isDark, increasedContrast) {
+            case (false, true): hex = lightContrast ?? light
+            case (true, true): hex = darkContrast ?? dark
+            case (false, false): hex = light
+            case (true, false): hex = dark
+            }
+            return NSColor(hex: hex)
         })
     }
 
     /// Opacity that differs by appearance: `Color.primary.opacity()` is
     /// one value for both modes, but dark panels need a stronger white
     /// edge and a stronger track to read at all.
-    private static func adaptiveOpacity(light: CGFloat, dark: CGFloat) -> Color {
+    private static func adaptiveOpacity(
+        light: CGFloat, dark: CGFloat,
+        lightContrast: CGFloat? = nil, darkContrast: CGFloat? = nil
+    ) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return NSColor.labelColor.withAlphaComponent(isDark ? dark : light)
+            let alpha: CGFloat
+            switch (isDark, increasedContrast) {
+            case (false, true): alpha = lightContrast ?? light
+            case (true, true): alpha = darkContrast ?? dark
+            case (false, false): alpha = light
+            case (true, false): alpha = dark
+            }
+            return NSColor.labelColor.withAlphaComponent(alpha)
         })
     }
 
@@ -455,12 +517,29 @@ enum Theme {
     /// strength changes.
     private static func dynamicAlpha(
         light: UInt32, lightAlpha: CGFloat,
-        dark: UInt32, darkAlpha: CGFloat
+        dark: UInt32, darkAlpha: CGFloat,
+        lightContrast: UInt32? = nil, lightContrastAlpha: CGFloat? = nil,
+        darkContrast: UInt32? = nil, darkContrastAlpha: CGFloat? = nil
     ) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return NSColor(hex: isDark ? dark : light)
-                .withAlphaComponent(isDark ? darkAlpha : lightAlpha)
+            let hex: UInt32
+            let alpha: CGFloat
+            switch (isDark, increasedContrast) {
+            case (false, true):
+                hex = lightContrast ?? light
+                alpha = lightContrastAlpha ?? lightAlpha
+            case (true, true):
+                hex = darkContrast ?? dark
+                alpha = darkContrastAlpha ?? darkAlpha
+            case (false, false):
+                hex = light
+                alpha = lightAlpha
+            case (true, false):
+                hex = dark
+                alpha = darkAlpha
+            }
+            return NSColor(hex: hex).withAlphaComponent(alpha)
         })
     }
 

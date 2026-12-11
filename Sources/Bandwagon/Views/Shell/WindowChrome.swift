@@ -373,6 +373,12 @@ private final class AppearanceBridge: NSObject {
             name: Notification.Name("AppleInterfaceThemeChangedNotification"),
             object: nil
         )
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self,
+            selector: #selector(accessibilityOptionsChanged(_:)),
+            name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification,
+            object: nil
+        )
     }
 
     /// Posted off the main thread. Hop before touching AppKit. Bump the
@@ -388,6 +394,30 @@ private final class AppearanceBridge: NSObject {
                 deferIfNoWindow: false,
                 refreshWindows: true
             )
+        }
+    }
+
+    /// Increase Contrast flipped (or another display option). The theme
+    /// tokens read the workspace flag inside their colour providers —
+    /// the pinned aqua/darkAqua appearance never carries the
+    /// high-contrast variant — so nothing redraws on its own: bump the
+    /// generation so SwiftUI re-evaluates, and mark every window's
+    /// content for display so the providers re-resolve.
+    @objc nonisolated private func accessibilityOptionsChanged(_ notification: Notification) {
+        Task { @MainActor in
+            SystemAppearance.shared.noteSystemChange()
+            for window in NSApp.windows {
+                window.contentView?.markNeedsDisplayRecursively()
+            }
+        }
+    }
+}
+
+private extension NSView {
+    func markNeedsDisplayRecursively() {
+        needsDisplay = true
+        for subview in subviews {
+            subview.markNeedsDisplayRecursively()
         }
     }
 }

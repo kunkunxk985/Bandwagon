@@ -58,7 +58,7 @@ struct VPSView: View {
                         title: failure.title,
                         message: failure.message,
                         icon: failure.icon,
-                        tint: Theme.warning,
+                        tint: Theme.pillWarningText,
                         action: { failure.resolve(goToSettings: { selectedTab = .settings }, retry: { await model.load() }) },
                         actionTitle: failure.actionTitle
                     )

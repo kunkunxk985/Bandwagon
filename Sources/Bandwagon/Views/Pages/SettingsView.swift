@@ -243,7 +243,7 @@ struct SettingsView: View {
     private var settingsSaveFailedBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Theme.warning)
+                .foregroundStyle(Theme.pillWarningText)
             Text("设置未能写入 settings.json，请检查 ~/Library/Application Support/Bandwagon/ 权限后重试")
                 .font(Theme.ui(13, weight: .medium))
             Spacer(minLength: 8)
@@ -257,7 +257,7 @@ struct SettingsView: View {
     private var settingsSavedBanner: some View {
         HStack(spacing: 10) {
             Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Theme.success)
+                .foregroundStyle(Theme.pillSuccessText)
             Text("已保存")
                 .font(Theme.ui(13, weight: .medium))
             Spacer(minLength: 8)
@@ -564,15 +564,15 @@ struct SettingsView: View {
 
     private var updateSubtitleColor: Color {
         if foundUpdateVersion != nil {
-            return Theme.accent
+            return Theme.pillAccentText
         }
         switch updateCenter.phase {
         case .upToDate:
-            return Theme.success
+            return Theme.pillSuccessText
         case .available, .downloading, .installing:
-            return Theme.accent
+            return Theme.pillAccentText
         case .failed:
-            return Theme.warning
+            return Theme.pillWarningText
         default:
             return Theme.secondaryText
         }
@@ -592,7 +592,7 @@ struct SettingsView: View {
     private func inlineError(_ message: String) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Theme.warning)
+                .foregroundStyle(Theme.pillWarningText)
             Text(message)
                 .font(Theme.body)
                 .foregroundStyle(.primary)
