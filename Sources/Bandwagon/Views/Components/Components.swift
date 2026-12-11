@@ -112,8 +112,10 @@ struct StatusPill: View {
                 .lineLimit(1)
         }
         .fixedSize()
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
+        // One pill height everywhere (Batch I): 24pt, so the pill and
+        // the disclosure chevron beside it stop competing in weight.
+        .padding(.horizontal, 9)
+        .frame(height: 24)
         .background(tone.color.opacity(0.13), in: Capsule())
     }
 }

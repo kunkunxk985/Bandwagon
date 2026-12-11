@@ -181,11 +181,12 @@ struct UICompositionRegression {
             primaryNav != nil && sidebarSpacer != nil && pinnedSettings != nil &&
             primaryNav!.upperBound < sidebarSpacer!.lowerBound &&
             sidebarSpacer!.upperBound < pinnedSettings!.lowerBound &&
-            contentView.contains("Theme.ui(14, weight: tab == item ? .semibold : .regular)") &&
-            contentView.contains(".padding(.vertical, 10)") &&
-            contentView.contains("VStack(spacing: 4)") &&
-            contentView.contains(".padding(.bottom, 26)"),
-            "Settings must stay pinned under a spacer, with slightly larger labels and more air under the wordmark"
+            contentView.contains("Theme.ui(13, weight: tab == item ? .semibold : .medium)") &&
+            contentView.contains(".frame(height: 34)") &&
+            contentView.contains("VStack(spacing: 2)") &&
+            contentView.contains(".padding(.bottom, 20)") &&
+            contentView.contains("Theme.sidebarSelection"),
+            "Settings must stay pinned under a spacer; sidebar rows are the tightened 34pt Batch I size with a findable selected fill"
         )
 
         let trafficChart = try source("Sources/Bandwagon/Views/Components/TrafficHistoryChart.swift")
@@ -690,7 +691,11 @@ struct UICompositionRegression {
         require(
             sharedComponents.contains("struct PrimaryButtonStyle: ButtonStyle") &&
             sharedComponents.contains("struct SecondaryButtonStyle: ButtonStyle") &&
-            sharedComponents.contains("frame(height: compact ? Theme.controlHeight : 40)") &&
+            sharedComponents.contains("struct DestructiveButtonStyle: ButtonStyle") &&
+            sharedComponents.contains("struct TextActionButtonStyle: ButtonStyle") &&
+            theme.contains("enum ButtonSize") &&
+            sharedComponents.contains("size: Theme.ButtonSize = .medium") &&
+            !sharedComponents.contains("compact ? Theme.controlHeight : 40") &&
             !statusViews.contains(".borderedProminent") &&
             !connectionFields.contains(".borderedProminent") &&
             !onboarding.contains(".borderedProminent") &&
@@ -698,7 +703,7 @@ struct UICompositionRegression {
             !settings.contains(".borderedProminent") &&
             !settings.contains(".buttonStyle(.bordered)") &&
             !detail.contains(".borderedProminent"),
-            "Primary actions must be one solid blue pill per screen and secondary actions outline pills; no system prominent/bordered button may remain"
+            "Buttons are the L/M/S size system: one gradient primary per screen, filled control-surface secondary, danger-wash destructive, S text actions; no system prominent/bordered button may remain"
         )
         require(
             theme.contains(".custom(AppFonts.ui, size: 11.5)") &&
@@ -806,15 +811,16 @@ struct UICompositionRegression {
             "Skeletons mirror the real layout: four hero metric columns, three-column system specs"
         )
         require(
-            sharedComponents.contains("underline(hovered)") &&
-            sharedComponents.contains("PrimaryButtonBody") &&
-            sharedComponents.contains("SecondaryButtonBody") &&
+            sharedComponents.contains("struct PanelLink: View") &&
+            sharedComponents.contains("TextActionButtonStyle()") &&
+            sharedComponents.contains("FilledButtonBody") &&
             settings.contains("SettingsSectionHeader") &&
             clients.contains("HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4)") &&
             sharedComponents.contains("struct HoverWashButtonStyle: ButtonStyle") &&
-            settings.contains("PrimaryButtonStyle(compact: true)") &&
-            settings.contains("SecondaryButtonStyle(compact: true)"),
-            "Pill buttons, panel links, settings section headers and sort headers answer the pointer with hover feedback"
+            settings.contains("PrimaryButtonStyle()") &&
+            settings.contains("SecondaryButtonStyle()") &&
+            !settings.contains("compact: true"),
+            "Buttons, panel links, settings section headers and sort headers answer the pointer with hover feedback; settings row buttons are the M tier"
         )
         require(
             clients.contains("actionTitle: \"清除筛选\"") &&
@@ -827,7 +833,46 @@ struct UICompositionRegression {
             "Filtered empty state offers 清除筛选, quota bar matches UsageBar at 6pt, chart legend is one line-sample vocabulary, the detail sheet closes on Esc, panel padding is one value"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, quota bars, and detail polish")
+        // Batch I-1 (texture foundation): material tokens, icon chips,
+        // control tiers. The base ladder hexes are pinned in
+        // ContrastRegression; here the structure is pinned.
+        require(
+            theme.contains("static let panelGradient") &&
+            theme.contains("static let panelHighlight") &&
+            theme.contains("static let controlSurface") &&
+            theme.contains("static let insetSurface") &&
+            theme.contains("static let focusRing") &&
+            theme.contains("enum IconTone") &&
+            sharedComponents.contains("struct IconChip: View") &&
+            sharedComponents.contains("Theme.panelGradient") &&
+            sharedComponents.contains("Theme.panelShadowAmbient") &&
+            !sharedComponents.contains("glassEffect"),
+            "Panels carry the derived material layer (gradient, highlight, two shadows) over the unchanged base ladder; glass stays on the floating layer"
+        )
+        require(
+            settings.contains("tone: .connection") &&
+            settings.contains("tone: .clients") &&
+            settings.contains("tone: .advanced") &&
+            settings.contains("tone: .automation") &&
+            settings.contains("tone: .appearance") &&
+            settings.contains("tone: .menuBar") &&
+            settings.contains("tone: .sync") &&
+            settings.contains("tone: .update") &&
+            !settings.contains("SettingsIcon"),
+            "Settings rows carry family-coloured icon chips; the grey SettingsIcon tile is gone"
+        )
+        require(
+            settings.contains(".frame(width: 148, height: Theme.controlHeight)") &&
+            clients.contains(".frame(width: 288, height: Theme.controlHeight)") &&
+            clients.contains(".frame(width: 232, height: Theme.controlHeight)") &&
+            clients.contains("Theme.focusRing") &&
+            detail.contains("DestructiveButtonStyle(size: .small)") &&
+            detail.contains(".frame(width: 208, height: Theme.controlHeight)") &&
+            occurrences(of: ".controlSize(.small)", in: detail) == 2,
+            "Pickers, segmented controls and the search field sit in the M control height; detail actions use the size tiers and only progress spinners stay small"
+        )
+
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, quota bars, detail polish, and texture foundation")
     }
 
     private static func source(_ path: String) throws -> String {

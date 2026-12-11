@@ -4,9 +4,12 @@ import SwiftUI
 /// Design tokens. The look is a quiet data dashboard: hierarchy comes from
 /// type — large tabular numbers over small secondary labels — and from a
 /// four-rung dark surface ladder (canvas → surface → elevated) with a
-/// hairline border on every panel, not from decoration. No glass in the
-/// content layer, no gradients on panels, no shadows. Every colour has a
-/// light and a dark value; the dark ladder is pinned in L* by
+/// hairline border on every panel. Batch I adds a derived material layer
+/// over the unchanged base colours — a whisper of vertical gradient, a
+/// top highlight edge and two soft shadows — so panels have thickness
+/// without inventing a new ladder rung. Glass stays on the floating
+/// layer only (hero, status bar). Every colour has a light and a dark
+/// value; the dark ladder and the material contrasts are pinned by
 /// ContrastRegression so cards visibly lift off the window.
 ///
 /// Window plumbing lives in `WindowChrome.swift`, full-page and inline status
@@ -59,6 +62,176 @@ enum Theme {
     static let hairline = adaptiveOpacity(light: 0.065, dark: 0.10)
     /// Track behind bars and meters; also hover and inset fills.
     static let fill = adaptiveOpacity(light: 0.055, dark: 0.08)
+
+    // MARK: Material layer (Batch I)
+    //
+    // Thickness without a new ladder rung: every value below is derived
+    // from the base surfaces (alpha overlays composited to solid hex), so
+    // the 5.1.7 L* ladder and its ContrastRegression goldens stand. The
+    // gradient's bright end stays below `elevated`; text floors are
+    // asserted at both gradient ends.
+
+    /// Panel gradient stops: surface lifted 3.5% toward white at the top,
+    /// sunk 6% toward black at the bottom (dark). Light is white falling
+    /// to a barely-cool grey; separation there is shadow and border.
+    static let panelGradientTop = dynamic(light: 0xFFFFFF, dark: 0x26282D)
+    static let panelGradientBottom = dynamic(light: 0xFAFAFC, dark: 0x1C1E23)
+    static let panelGradient = LinearGradient(
+        stops: [
+            .init(color: panelGradientTop, location: 0),
+            .init(color: panelGradientBottom, location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+    /// Top inner highlight edge, drawn as a gradient stroke over the panel
+    /// border: light from above, fading down the sides.
+    static let panelHighlight = LinearGradient(
+        stops: [
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.70, dark: 0xFFFFFF, darkAlpha: 0.10), location: 0),
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0, dark: 0xFFFFFF, darkAlpha: 0.02), location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+    /// Two-layer panel shadow: contact (y 1, blur 2) plus ambient
+    /// (dark y 10 blur 24 / light y 8 blur 20; radius and offset live at
+    /// the use site, which reads the colour scheme).
+    static let panelShadowContact = dynamicAlpha(light: 0x000000, lightAlpha: 0.05, dark: 0x000000, darkAlpha: 0.28)
+    static let panelShadowAmbient = dynamicAlpha(light: 0x000000, lightAlpha: 0.06, dark: 0x000000, darkAlpha: 0.16)
+    /// Recessed surface inside a panel: expanded forms, editors, link
+    /// blocks. Dark is elevated at 55% over surface, composited solid.
+    static let insetSurface = dynamic(light: 0xF2F3F6, dark: 0x24262B)
+    /// Wash on a grouped/disclosure row under the pointer, and pressed.
+    static let rowHover = adaptiveOpacity(light: 0.035, dark: 0.06)
+    static let rowPressed = adaptiveOpacity(light: 0.055, dark: 0.09)
+
+    // MARK: Control material (Batch I)
+    //
+    // Secondary buttons, popup buttons and fields share one control
+    // surface instead of each inventing a grey. Composites of white/black
+    // overlays on `surface`, pinned solid so contrast is assertable.
+
+    static let controlSurface = dynamic(light: 0xF4F4F4, dark: 0x2E3034)
+    static let controlSurfaceHover = dynamic(light: 0xEEEEEE, dark: 0x34363B)
+    static let controlSurfacePressed = dynamic(light: 0xE8E8E8, dark: 0x2A2C30)
+    /// Control outline: firmer than the panel border, a control has to
+    /// read as one.
+    static let controlBorder = adaptiveOpacity(light: 0.10, dark: 0.14)
+    /// Top inner highlight for controls, same light-from-above idea as
+    /// `panelHighlight`, one step stronger.
+    static let controlHighlight = LinearGradient(
+        stops: [
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.80, dark: 0xFFFFFF, darkAlpha: 0.12), location: 0),
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0, dark: 0xFFFFFF, darkAlpha: 0.02), location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+    static let controlShadow = dynamicAlpha(light: 0x000000, lightAlpha: 0.07, dark: 0x000000, darkAlpha: 0.22)
+    /// Primary button gradient over `accentFill`. The light top only
+    /// lifts 3% toward white: at 6% the white label falls to 4.29:1,
+    /// under the 4.5:1 floor (measured; asserted in ContrastRegression).
+    static let primaryGradientTop = dynamic(light: 0x356FEC, dark: 0x3C68DA)
+    static let primaryGradientBottom = dynamic(light: 0x2B62D8, dark: 0x2752C2)
+    static let primaryGradient = LinearGradient(
+        stops: [
+            .init(color: primaryGradientTop, location: 0),
+            .init(color: primaryGradientBottom, location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+    /// Inner edge light on the primary button: white 18% along the top,
+    /// black 12% along the foot, one gradient stroke.
+    static let primaryHighlight = LinearGradient(
+        stops: [
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.18, dark: 0xFFFFFF, darkAlpha: 0.18), location: 0),
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0, dark: 0xFFFFFF, darkAlpha: 0), location: 0.5),
+            .init(color: dynamicAlpha(light: 0x000000, lightAlpha: 0.12, dark: 0x000000, darkAlpha: 0.12), location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+    /// Primary button drop shadow (y 1, blur 3 at the use site).
+    static let primaryShadow = dynamicAlpha(light: 0x000000, lightAlpha: 0.10, dark: 0x000000, darkAlpha: 0.24)
+    /// Segmented control track and its selected block. The selected block
+    /// is a lifted neutral surface with an accent glyph, not a saturated
+    /// system-blue slab.
+    static let segmentedTrack = adaptiveOpacity(light: 0.06, dark: 0.07)
+    static let segmentedSelected = dynamic(light: 0xFFFFFF, dark: 0x34363D)
+    /// Keyboard focus ring colour; 2pt wide, offset 1pt at the use site.
+    static let focusRing = accent.opacity(0.85)
+
+    // MARK: Icon chips (Batch I)
+
+    /// Function families for `IconChip`. Colour says what kind of thing a
+    /// row is, never its state — state stays with `StatusPill`. One base
+    /// for both modes: darkening it for dark mode drops the chip boundary
+    /// against the dark panel under 3:1 (measured). Depth comes from the
+    /// gradient's darkened foot, highlight and shadow instead.
+    enum IconTone {
+        case connection, clients, automation, appearance, menuBar, advanced, sync, update
+
+        var baseHex: UInt32 {
+            switch self {
+            case .connection: 0x2F6BEB
+            case .clients: 0x0E7F78
+            case .automation: 0x685DD0
+            case .appearance: 0x7162AD
+            case .menuBar: 0x24779B
+            case .advanced: 0xB45F06
+            case .sync: 0x0E7C86
+            case .update: 0x157A46
+            }
+        }
+
+        var base: Color { dynamic(light: baseHex, dark: baseHex) }
+
+        /// Base at the top, sunk toward black at the foot — deeper in
+        /// dark mode, where the panel behind it is darker.
+        var gradient: LinearGradient {
+            LinearGradient(
+                stops: [
+                    .init(color: base, location: 0),
+                    .init(
+                        color: dynamic(
+                            light: darkened(baseHex, by: 0.14),
+                            dark: darkened(baseHex, by: 0.18)
+                        ),
+                        location: 1
+                    ),
+                ],
+                startPoint: .top, endPoint: .bottom
+            )
+        }
+    }
+
+    /// Icon chip drop shadow (y 1, blur 2 at the use site).
+    static let iconShadow = dynamicAlpha(light: 0x000000, lightAlpha: 0.10, dark: 0x000000, darkAlpha: 0.18)
+    /// Icon chip inner edge: white 22% highlight along the top, black
+    /// 16% shade along the foot, one gradient stroke.
+    static let iconEdgeHighlight = LinearGradient(
+        stops: [
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.22, dark: 0xFFFFFF, darkAlpha: 0.22), location: 0),
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0, dark: 0xFFFFFF, darkAlpha: 0), location: 0.5),
+            .init(color: dynamicAlpha(light: 0x000000, lightAlpha: 0.16, dark: 0x000000, darkAlpha: 0.16), location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+
+    // MARK: Sidebar (Batch I)
+
+    /// Selected sidebar row fill. Hex pairs mirror `accent`; keep them in
+    /// step. Dark needs the stronger wash — at 12% the selected row
+    /// vanished into the sidebar material (user screenshot).
+    static let sidebarSelection = dynamicAlpha(light: 0x2F6BEB, lightAlpha: 0.12, dark: 0x5B8DF6, darkAlpha: 0.16)
+    /// Top inner highlight on the selected sidebar row.
+    static let sidebarHighlight = LinearGradient(
+        stops: [
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.50, dark: 0xFFFFFF, darkAlpha: 0.08), location: 0),
+            .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0, dark: 0xFFFFFF, darkAlpha: 0), location: 1),
+        ],
+        startPoint: .top, endPoint: .bottom
+    )
+    /// Pressed wash on an unselected sidebar row: the hover fill deepened
+    /// by four points.
+    static let sidebarPressed = adaptiveOpacity(light: 0.095, dark: 0.12)
 
     /// Small-text greys with real contrast in both modes. System `.secondary`
     /// / `.tertiary` fall to ≈3.9:1 / ≈2.4:1 in light mode and ≈3.8:1 for
@@ -123,12 +296,80 @@ enum Theme {
     // MARK: Shape and spacing
 
     static let panelRadius: CGFloat = 12
+    /// Small-radius controls: hover washes, text actions, skeleton blocks.
     static let controlRadius: CGFloat = 7
-    /// Height of a trailing row control — the compact pill, and the row
-    /// pickers and switches sit in. Full-width CTA pills stay 40; the two
-    /// heights are the whole system (Batch H; settings rows mixed 40pt
-    /// pills with ~26pt native controls before).
+    /// Fields, popup buttons, segmented tracks, search box (Batch I).
+    /// Action buttons are capsules; everything you type or pick from is
+    /// this 9pt rounded rectangle.
+    static let fieldRadius: CGFloat = 9
+    /// Icon chip corner (Batch I).
+    static let chipRadius: CGFloat = 9
+    /// The M control height: row pickers, switches, segmented controls
+    /// and panel buttons sit in this one row height (Batch H/I).
     static let controlHeight: CGFloat = 32
+
+    /// The three button sizes (Batch I). Every tappable control is one of
+    /// these; call sites pick a size, never a bare height. Named to stay
+    /// clear of SwiftUI's own `ControlSize`, which still governs native
+    /// pickers, segmented controls and switches.
+    enum ButtonSize {
+        /// The one main action on a page: onboarding, empty states,
+        /// full-width form save.
+        case large
+        /// Default panel action; also the row-control height.
+        case medium
+        /// Inline actions in tables, banners and detail rows.
+        case small
+
+        var height: CGFloat {
+            switch self {
+            case .large: 38
+            case .medium: 32
+            case .small: 28
+            }
+        }
+
+        var horizontalPadding: CGFloat {
+            switch self {
+            case .large: 20
+            case .medium: 16
+            case .small: 10
+            }
+        }
+
+        var minWidth: CGFloat {
+            switch self {
+            case .large: 120
+            case .medium: 88
+            case .small: 64
+            }
+        }
+
+        /// Capsule at L/M (radius is half the height); a quieter 8pt
+        /// corner at S, where a capsule reads as a pill label.
+        var cornerRadius: CGFloat {
+            switch self {
+            case .large: 19
+            case .medium: 16
+            case .small: 8
+            }
+        }
+
+        var fontSize: CGFloat {
+            switch self {
+            case .large: 14
+            case .medium: 13
+            case .small: 12.5
+            }
+        }
+
+        var fontWeight: Font.Weight {
+            switch self {
+            case .large, .medium: .semibold
+            case .small: .medium
+            }
+        }
+    }
     static let pagePadding: CGFloat = 28
     /// Approximate height of a `PageHeader` with its insets, reserved when a page
     /// centres an empty state below it.
@@ -185,6 +426,28 @@ enum Theme {
             let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
             return NSColor.labelColor.withAlphaComponent(isDark ? dark : light)
         })
+    }
+
+    /// A hex colour at a per-appearance alpha: highlights and shadows,
+    /// where the colour is white or black in both modes and only the
+    /// strength changes.
+    private static func dynamicAlpha(
+        light: UInt32, lightAlpha: CGFloat,
+        dark: UInt32, darkAlpha: CGFloat
+    ) -> Color {
+        Color(nsColor: NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            return NSColor(hex: isDark ? dark : light)
+                .withAlphaComponent(isDark ? darkAlpha : lightAlpha)
+        })
+    }
+
+    /// A hex colour sunk toward black by a fraction, for gradient feet.
+    private static func darkened(_ hex: UInt32, by fraction: Double) -> UInt32 {
+        func channel(_ shift: UInt32) -> UInt32 {
+            UInt32((Double((hex >> shift) & 0xFF) * (1 - fraction)).rounded())
+        }
+        return (channel(16) << 16) | (channel(8) << 8) | channel(0)
     }
 }
 

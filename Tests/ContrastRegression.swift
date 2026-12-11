@@ -83,6 +83,110 @@ struct ContrastRegression {
             "dark elevated must sit at least 4 L* above dark surface, got \(String(format: "%.1f", rise))"
         )
 
+        // Batch I (texture foundation): surfaces gain thickness from a
+        // derived gradient/highlight/shadow layer over the unchanged base
+        // colours. The gradient ends are the worst case for text, so the
+        // small-text floors must hold there too, in both modes.
+        let panelTop = try pair(theme, "panelGradientTop")
+        let panelBottom = try pair(theme, "panelGradientBottom")
+        require(
+            panelTop == HexPair(light: 0xFFFFFF, dark: 0x26282D) &&
+            panelBottom == HexPair(light: 0xFAFAFC, dark: 0x1C1E23),
+            "panel gradient stops drifted; update this test's golden values on purpose"
+        )
+        for (name, token, floor) in [
+            ("secondaryText", secondary, 4.5),
+            ("tertiaryText", tertiary, 4.3),
+        ] as [(String, HexPair, Double)] {
+            for (mode, fg, bg) in [
+                ("light/panelTop", token.light, panelTop.light),
+                ("light/panelBottom", token.light, panelBottom.light),
+                ("dark/panelTop", token.dark, panelTop.dark),
+                ("dark/panelBottom", token.dark, panelBottom.dark),
+            ] as [(String, UInt32, UInt32)] {
+                let ratio = contrast(fg, bg)
+                require(
+                    ratio >= floor,
+                    "\(name) on \(mode) is \(String(format: "%.2f", ratio)):1, below the \(floor):1 floor"
+                )
+            }
+        }
+        // The gradient must not invent a new ladder rung: its bright end
+        // stays below elevated, its dark end stays above canvas.
+        require(
+            lightness(panelTop.dark) < lightness(elevated.dark) &&
+            lightness(panelBottom.dark) > lightness(canvas.dark),
+            "dark panel gradient must stay between canvas and elevated"
+        )
+
+        // Primary button gradient: white label at the brightest stop.
+        let primaryTop = try pair(theme, "primaryGradientTop")
+        let primaryBottom = try pair(theme, "primaryGradientBottom")
+        require(
+            primaryTop == HexPair(light: 0x356FEC, dark: 0x3C68DA) &&
+            primaryBottom == HexPair(light: 0x2B62D8, dark: 0x2752C2),
+            "primary gradient stops drifted; update this test's golden values on purpose"
+        )
+        for (mode, bg) in [
+            ("light/primaryTop", primaryTop.light),
+            ("light/primaryBottom", primaryBottom.light),
+            ("dark/primaryTop", primaryTop.dark),
+            ("dark/primaryBottom", primaryBottom.dark),
+        ] as [(String, UInt32)] {
+            let ratio = contrast(0xFFFFFF, bg)
+            require(
+                ratio >= 4.5,
+                "white label on \(mode) is \(String(format: "%.2f", ratio)):1, below the 4.5:1 floor"
+            )
+        }
+
+        // Icon chips: white glyph on the family colour, and the chip
+        // boundary against the dark panel it sits on.
+        let iconGoldens: [(String, UInt32)] = [
+            ("connection", 0x2F6BEB),
+            ("clients", 0x0E7F78),
+            ("automation", 0x685DD0),
+            ("appearance", 0x7162AD),
+            ("menuBar", 0x24779B),
+            ("advanced", 0xB45F06),
+            ("sync", 0x0E7C86),
+            ("update", 0x157A46),
+        ]
+        for (tone, golden) in iconGoldens {
+            let base = try iconBase(theme, tone)
+            require(
+                base == golden,
+                "icon tone \(tone) hex drifted; update this test's golden values on purpose"
+            )
+            let glyph = contrast(0xFFFFFF, base)
+            require(
+                glyph >= 4.5,
+                "white glyph on icon tone \(tone) is \(String(format: "%.2f", glyph)):1, below the 4.5:1 floor"
+            )
+            let boundary = contrast(base, surface.dark)
+            require(
+                boundary >= 3.0,
+                "icon tone \(tone) against dark surface is \(String(format: "%.2f", boundary)):1, below the 3:1 floor"
+            )
+        }
+
+        // Control surface carries primary text (secondary buttons, fields).
+        let controlSurface = try pair(theme, "controlSurface")
+        require(
+            controlSurface == HexPair(light: 0xF4F4F4, dark: 0x2E3034),
+            "controlSurface hex drifted; update this test's golden values on purpose"
+        )
+        let controlLight = contrast(0x000000, controlSurface.light)
+        require(
+            controlLight >= 7,
+            "primary text on light controlSurface is \(String(format: "%.2f", controlLight)):1, below the 7:1 floor"
+        )
+        let controlDark = contrast(0xFFFFFF, controlSurface.dark)
+        require(
+            controlDark >= 7,
+            "primary text on dark controlSurface is \(String(format: "%.2f", controlDark)):1, below the 7:1 floor"
+        )
+
         print("PASS text-token contrast ratios")
     }
 
@@ -99,6 +203,21 @@ struct ContrastRegression {
             exit(1)
         }
         return HexPair(light: light, dark: dark)
+    }
+
+    /// Icon chip family colour, parsed from the `IconTone` switch in
+    /// Theme.swift (`case .connection: 0x2F6BEB`).
+    private static func iconBase(_ source: String, _ tone: String) throws -> UInt32 {
+        let pattern = "case \\.\(tone): 0x([0-9A-Fa-f]{6})"
+        let regex = try NSRegularExpression(pattern: pattern)
+        let range = NSRange(source.startIndex..., in: source)
+        guard let match = regex.firstMatch(in: source, range: range),
+              let hexRange = Range(match.range(at: 1), in: source),
+              let hex = UInt32(source[hexRange], radix: 16) else {
+            print("FAIL cannot parse icon tone \(tone) from Theme.swift")
+            exit(1)
+        }
+        return hex
     }
 
     private static func luminance(_ hex: UInt32) -> Double {

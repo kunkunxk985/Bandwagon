@@ -29,11 +29,15 @@ struct StatusCard: View {
 
     var body: some View {
         VStack(spacing: 12) {
+            // Semantic wash tile (Batch I): tint at 14% behind the tint
+            // glyph, so a warning or failure never looks like a coloured
+            // function entry. Neutral empty states share the treatment;
+            // family-coloured chips live on settings rows.
             Image(systemName: icon)
-                .font(.system(size: 22, weight: .regular))
+                .font(.system(size: 24, weight: .semibold))
                 .foregroundStyle(tint)
-                .frame(width: 48, height: 48)
-                .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+                .frame(width: 52, height: 52)
+                .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .padding(.bottom, 4)
             Text(title)
                 .font(Theme.ui(15, weight: .semibold))
@@ -44,7 +48,7 @@ struct StatusCard: View {
                 .frame(maxWidth: 460)
             if let action, let actionTitle, !actionTitle.isEmpty {
                 Button(actionTitle, action: action)
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(size: .large, minWidth: 132))
                     .padding(.top, 6)
             }
         }
@@ -90,9 +94,7 @@ struct StatusBanner: View {
 
             if let action, let actionTitle, !actionTitle.isEmpty {
                 Button(actionTitle, action: action)
-                    .buttonStyle(.borderless)
-                    .font(Theme.ui(12, weight: .medium))
-                    .foregroundStyle(Theme.accent)
+                    .buttonStyle(TextActionButtonStyle())
             }
         }
         .padding(.horizontal, 14)
