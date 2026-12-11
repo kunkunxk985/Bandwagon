@@ -275,7 +275,6 @@ struct ClientsView: View {
 private struct ClientTableHeader: View {
     @Binding var sort: ClientsView.SortMode
     @Binding var ascending: Bool
-    @State private var hoveredMode: ClientsView.SortMode?
 
     var body: some View {
         ClientColumnLayout {
@@ -299,11 +298,10 @@ private struct ClientTableHeader: View {
 
     /// A column title that sorts by that column; clicking the active column again
     /// flips the direction. The active one is darker and carries the arrow.
-    /// Hover washes the cell so the title reads as clickable (Batch H); the
-    /// label pads out and the button pads back, so columns do not move.
+    /// The shared wash style gives hover/pressed feedback so the title
+    /// reads as clickable (Batch H).
     private func sortable(_ mode: ClientsView.SortMode, alignment: HorizontalAlignment) -> some View {
         let active = sort == mode
-        let hovered = hoveredMode == mode
         return Button {
             if active {
                 ascending.toggle()
@@ -320,24 +318,8 @@ private struct ClientTableHeader: View {
             }
             .foregroundStyle(active ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.secondaryText))
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(
-                hovered ? Theme.fill.opacity(0.6) : Color.clear,
-                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, -6)
-        .padding(.vertical, -4)
-        .onHover { hovering in
-            if hovering {
-                hoveredMode = mode
-            } else if hoveredMode == mode {
-                hoveredMode = nil
-            }
-        }
+        .buttonStyle(HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4))
         .help("按\(mode.rawValue)排序")
         .accessibilityLabel("按\(mode.rawValue)排序")
         .accessibilityValue(active ? (ascending ? "升序" : "降序") : "")

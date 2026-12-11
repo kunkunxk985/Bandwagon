@@ -274,7 +274,7 @@ struct SettingsView: View {
                 }
             }
             .labelsHidden()
-            .frame(width: 132)
+            .frame(width: 132, height: Theme.controlHeight)
         }
         .padding(20)
         .panelSurface()
@@ -302,7 +302,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 132)
+            .frame(width: 132, height: Theme.controlHeight)
         }
         .padding(20)
         .panelSurface()
@@ -332,6 +332,7 @@ struct SettingsView: View {
             Toggle("在菜单栏显示", isOn: $showMenuBar)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .frame(height: Theme.controlHeight)
         }
         .padding(20)
         .panelSurface()
@@ -349,6 +350,7 @@ struct SettingsView: View {
             Toggle("流量重置与服务器同步", isOn: $draft.syncClientResetWithServer)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .frame(height: Theme.controlHeight)
         }
     }
 
@@ -374,10 +376,10 @@ struct SettingsView: View {
                         .controlSize(.small)
                 } else if case .available = updateCenter.phase {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(PrimaryButtonStyle())
+                        .buttonStyle(PrimaryButtonStyle(compact: true))
                 } else {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(SecondaryButtonStyle())
+                        .buttonStyle(SecondaryButtonStyle(compact: true))
                 }
             }
 
@@ -391,6 +393,7 @@ struct SettingsView: View {
                     Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
                         .labelsHidden()
                         .toggleStyle(.switch)
+                        .frame(height: Theme.controlHeight)
                 }
                 Text("启动后自动检查，发现新版本直接下载安装并重启。")
                     .font(Theme.ui(11))
@@ -498,10 +501,8 @@ private struct SettingsIcon: View {
     }
 }
 
-/// Collapsible section header. Its own view so hover state has somewhere to
-/// live: the row answers the pointer with the inset fill (Batch H). The
-/// label pads out and the button pads back by the same amount, so the
-/// hover wash extends past the text without moving anything.
+/// Collapsible section header. The row answers the pointer with the
+/// shared hover/pressed wash (Batch H).
 private struct SettingsSectionHeader: View {
     var title: String
     var icon: String
@@ -510,7 +511,6 @@ private struct SettingsSectionHeader: View {
     var hideStatusPill: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var hovered = false
 
     var body: some View {
         Button {
@@ -539,17 +539,7 @@ private struct SettingsSectionHeader: View {
                     .foregroundStyle(.tertiary)
                     .rotationEffect(.degrees(isOpen ? 180 : 0))
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(
-                hovered ? Theme.fill.opacity(0.6) : Color.clear,
-                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-            )
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, -10)
-        .padding(.vertical, -8)
-        .onHover { hovered = $0 }
+        .buttonStyle(HoverWashButtonStyle(horizontalInset: 10, verticalInset: 8))
     }
 }

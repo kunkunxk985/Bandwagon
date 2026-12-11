@@ -690,7 +690,7 @@ struct UICompositionRegression {
         require(
             sharedComponents.contains("struct PrimaryButtonStyle: ButtonStyle") &&
             sharedComponents.contains("struct SecondaryButtonStyle: ButtonStyle") &&
-            sharedComponents.contains(".frame(height: 40)") &&
+            sharedComponents.contains("frame(height: compact ? Theme.controlHeight : 40)") &&
             !statusViews.contains(".borderedProminent") &&
             !connectionFields.contains(".borderedProminent") &&
             !onboarding.contains(".borderedProminent") &&
@@ -810,7 +810,10 @@ struct UICompositionRegression {
             sharedComponents.contains("PrimaryButtonBody") &&
             sharedComponents.contains("SecondaryButtonBody") &&
             settings.contains("SettingsSectionHeader") &&
-            clients.contains("hoveredMode"),
+            clients.contains("HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4)") &&
+            sharedComponents.contains("struct HoverWashButtonStyle: ButtonStyle") &&
+            settings.contains("PrimaryButtonStyle(compact: true)") &&
+            settings.contains("SecondaryButtonStyle(compact: true)"),
             "Pill buttons, panel links, settings section headers and sort headers answer the pointer with hover feedback"
         )
         require(

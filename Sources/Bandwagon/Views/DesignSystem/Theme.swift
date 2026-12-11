@@ -124,6 +124,11 @@ enum Theme {
 
     static let panelRadius: CGFloat = 12
     static let controlRadius: CGFloat = 7
+    /// Height of a trailing row control — the compact pill, and the row
+    /// pickers and switches sit in. Full-width CTA pills stay 40; the two
+    /// heights are the whole system (Batch H; settings rows mixed 40pt
+    /// pills with ~26pt native controls before).
+    static let controlHeight: CGFloat = 32
     static let pagePadding: CGFloat = 28
     /// Approximate height of a `PageHeader` with its insets, reserved when a page
     /// centres an empty state below it.

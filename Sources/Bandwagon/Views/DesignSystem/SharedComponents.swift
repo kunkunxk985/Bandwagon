@@ -65,8 +65,9 @@ extension PanelHeader where Trailing == EmptyView {
 }
 
 /// Accent text link with a chevron, for jumping from a summary to its detail page.
-/// Hover underlines the word — the pointer has to confirm this is clickable
-/// (Batch H; only the sidebar and table rows answered the pointer before).
+/// Hover underlines the word and nudges the chevron; pressing dims it — the
+/// pointer has to confirm this is clickable (Batch H; only the sidebar and
+/// table rows answered the pointer before).
 struct PanelLink: View {
     var title: String
     var action: () -> Void
@@ -80,71 +81,155 @@ struct PanelLink: View {
                     .underline(hovered)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
+                    .offset(x: hovered ? 1.5 : 0)
             }
             .font(Theme.ui(12, weight: .medium))
             .foregroundStyle(Theme.accent)
             .contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.12), value: hovered)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PanelLinkButtonStyle())
         .onHover { hovered = $0 }
+    }
+
+    private struct PanelLinkButtonStyle: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .opacity(configuration.isPressed ? 0.55 : 1)
+        }
+    }
+}
+
+/// Wash behind a plain row button — settings section headers, sort
+/// headers. Hover lays the inset fill, pressing deepens it. The label
+/// pads out by the insets and the button pads back by the same amount,
+/// so the wash extends past the text without moving anything (Batch H).
+struct HoverWashButtonStyle: ButtonStyle {
+    var horizontalInset: CGFloat
+    var verticalInset: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        HoverWashBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            horizontalInset: horizontalInset,
+            verticalInset: verticalInset
+        )
+    }
+
+    private struct HoverWashBody<Label: View>: View {
+        let label: Label
+        let isPressed: Bool
+        var horizontalInset: CGFloat
+        var verticalInset: CGFloat
+        @State private var hovered = false
+
+        var body: some View {
+            label
+                .padding(.horizontal, horizontalInset)
+                .padding(.vertical, verticalInset)
+                .background(
+                    wash,
+                    in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+                .padding(.horizontal, -horizontalInset)
+                .padding(.vertical, -verticalInset)
+                .animation(.easeOut(duration: 0.12), value: hovered)
+                .animation(.easeOut(duration: 0.08), value: isPressed)
+                .onHover { hovered = $0 }
+        }
+
+        private var wash: Color {
+            if isPressed { return Theme.fill }
+            return hovered ? Theme.fill.opacity(0.6) : Color.clear
+        }
     }
 }
 
 /// Primary action: one solid blue pill per screen (CTA.gallery formula).
-/// 40pt tall, full pill, white Satoshi label. A screen keeps exactly one;
-/// every other action is an outline pill or a text link. Hover lifts the
-/// fill a step so the pill answers the pointer (Batch H).
+/// 40pt tall, full pill, white Satoshi label; `compact` is the 32pt row
+/// size for trailing controls in settings rows, where a 40pt pill towered
+/// over the switches and popup buttons beside it (Batch H). Hover lifts
+/// the fill, pressing darkens it and settles the pill a fraction — the
+/// old whole-button opacity dip washed the label out with the fill.
 struct PrimaryButtonStyle: ButtonStyle {
+    var compact = false
+
     func makeBody(configuration: Configuration) -> some View {
-        PrimaryButtonBody(label: configuration.label, isPressed: configuration.isPressed)
+        PrimaryButtonBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            compact: compact
+        )
     }
 
     private struct PrimaryButtonBody<Label: View>: View {
         let label: Label
         let isPressed: Bool
+        var compact: Bool
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hovered = false
 
         var body: some View {
             label
-                .font(Theme.ui(14, weight: .medium))
+                .font(Theme.ui(compact ? 13 : 14, weight: .medium))
                 .foregroundStyle(.white)
-                .padding(.horizontal, 20)
-                .frame(height: 40)
+                .padding(.horizontal, compact ? 16 : 20)
+                .frame(height: compact ? Theme.controlHeight : 40)
                 .background(Theme.accentFill, in: Capsule())
                 .overlay {
-                    if hovered && isEnabled {
+                    if isEnabled && isPressed {
+                        Capsule().fill(Color.black.opacity(0.14))
+                    } else if isEnabled && hovered {
                         Capsule().fill(Color.white.opacity(0.10))
                     }
                 }
                 .contentShape(Capsule())
-                .opacity(isEnabled ? (isPressed ? 0.85 : 1) : 0.45)
+                .scaleEffect(isPressed && isEnabled && !reduceMotion ? 0.98 : 1)
+                .opacity(isEnabled ? 1 : 0.45)
+                .animation(.easeOut(duration: 0.12), value: hovered)
+                .animation(.easeOut(duration: 0.08), value: isPressed)
                 .onHover { hovered = $0 }
         }
     }
 }
 
-/// Secondary action: outline pill, same 40pt height as the primary, so the two
+/// Secondary action: outline pill, same heights as the primary, so the two
 /// sit on one line without fighting. Hover fills it with the full-strength
-/// inset fill and firms the outline (Batch H).
+/// inset fill and firms the outline; pressing deepens the fill (Batch H).
 struct SecondaryButtonStyle: ButtonStyle {
+    var compact = false
+
     func makeBody(configuration: Configuration) -> some View {
-        SecondaryButtonBody(label: configuration.label, isPressed: configuration.isPressed)
+        SecondaryButtonBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            compact: compact
+        )
     }
 
     private struct SecondaryButtonBody<Label: View>: View {
         let label: Label
         let isPressed: Bool
+        var compact: Bool
         @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hovered = false
 
         var body: some View {
             label
-                .font(Theme.ui(14, weight: .medium))
+                .font(Theme.ui(compact ? 13 : 14, weight: .medium))
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 20)
-                .frame(height: 40)
-                .background(hovered && isEnabled ? Theme.fill : Theme.surface, in: Capsule())
+                .padding(.horizontal, compact ? 16 : 20)
+                .frame(height: compact ? Theme.controlHeight : 40)
+                .background(hovered || isPressed ? Theme.fill : Theme.surface, in: Capsule())
+                .overlay {
+                    if isEnabled && isPressed {
+                        Capsule().fill(Color.primary.opacity(0.06))
+                    }
+                }
                 // Stronger than the panel hairline: an outline button has to read as one.
                 .overlay(
                     Capsule().strokeBorder(
@@ -153,7 +238,10 @@ struct SecondaryButtonStyle: ButtonStyle {
                     )
                 )
                 .contentShape(Capsule())
-                .opacity(isEnabled ? (isPressed ? 0.7 : 1) : 0.45)
+                .scaleEffect(isPressed && isEnabled && !reduceMotion ? 0.98 : 1)
+                .opacity(isEnabled ? 1 : 0.45)
+                .animation(.easeOut(duration: 0.12), value: hovered)
+                .animation(.easeOut(duration: 0.08), value: isPressed)
                 .onHover { hovered = $0 }
         }
     }
