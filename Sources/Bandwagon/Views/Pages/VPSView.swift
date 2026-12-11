@@ -82,10 +82,10 @@ struct VPSView: View {
             heroCard
             if let points = model.overview.bwhHistory, !points.isEmpty {
                 historyCard(points: points)
-                    .padding(.top, Theme.gap)
+                    .padding(.top, 20)
             }
             systemCard
-                .padding(.top, Theme.gap)
+                .padding(.top, model.overview.bwhHistory?.isEmpty == false ? Theme.gap : 20)
         }
     }
 

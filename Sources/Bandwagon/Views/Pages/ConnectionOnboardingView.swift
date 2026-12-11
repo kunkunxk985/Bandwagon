@@ -41,7 +41,7 @@ struct ConnectionOnboardingView: View {
                 header
                 Spacer(minLength: 24)
                 content
-                    .frame(maxWidth: 520)
+                    .frame(maxWidth: Theme.onboardingColumnWidth)
                     .padding(.horizontal, Theme.pagePadding)
                 Spacer(minLength: 24)
                 footer
@@ -69,7 +69,7 @@ struct ConnectionOnboardingView: View {
             HStack(spacing: 8) {
                 ForEach(Step.allCases, id: \.rawValue) { item in
                     Capsule()
-                        .fill(item.rawValue <= step.rawValue ? Theme.accent : Theme.fill)
+                        .fill(item.rawValue <= step.rawValue ? Theme.accent : Theme.border)
                         .frame(width: item == step ? 28 : 20, height: 4)
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: step)
                 }
@@ -145,7 +145,7 @@ struct ConnectionOnboardingView: View {
                 .disabled(saving || !canFinishXUIStep)
             }
         }
-        .frame(maxWidth: 520)
+        .frame(maxWidth: Theme.onboardingColumnWidth)
         .frame(maxWidth: .infinity)
     }
 

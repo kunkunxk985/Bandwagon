@@ -18,10 +18,10 @@ struct OverviewView: View {
                 }
                 .pageHeaderInsets()
 
-                // 20, not the shared 16: the page is four stacked panels, and
-                // the extra air is what keeps them from reading as one box.
-                VStack(alignment: .leading, spacing: 20) {
+                // 20 after the hero, then the shared 16 panel rhythm.
+                VStack(alignment: .leading, spacing: Theme.gap) {
                     bwhSection
+                        .padding(.bottom, 4)
                     xuiSection
                     activitySection
                     serverSummarySection
@@ -262,12 +262,12 @@ struct OverviewView: View {
                 ForEach(Array(clients.enumerated()), id: \.element.id) { index, client in
                     if index > 0 {
                         CardDivider()
-                            .padding(.leading, 20)
+                            .padding(.leading, 48)
                     }
                     TopClientRow(rank: index + 1, client: client)
                 }
             }
-            .padding(.bottom, 6)
+            .padding(.bottom, 8)
         }
     }
 
@@ -408,10 +408,9 @@ private struct TopClientRow: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
                 .opacity(hovered || copied || copyFocused ? 1 : 0)
             }
-            .padding(.leading, 16)
-            .padding(.trailing, 14)
-            .padding(.vertical, 10)
-            .background(hovered ? Theme.fill.opacity(0.6) : Color.clear)
+            .padding(.horizontal, 20)
+            .frame(minHeight: Theme.overviewClientRowHeight)
+            .background(hovered ? Theme.rowHover : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

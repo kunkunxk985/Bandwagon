@@ -140,7 +140,7 @@ struct ClientsView: View {
             }
         }
         .padding(.horizontal, Theme.pagePadding)
-        .padding(.bottom, 14)
+        .padding(.bottom, Theme.gap)
     }
 
     private func totalUsed(_ clients: [Client]) -> Int {
@@ -306,8 +306,8 @@ private struct ClientTableHeader: View {
         .font(Theme.ui(11, weight: .medium))
         .foregroundStyle(Theme.secondaryText)
         .padding(.horizontal, ClientColumns.inset)
-        .padding(.vertical, 9)
-        .background(Theme.surface)
+        .frame(height: Theme.clientTableHeaderHeight)
+        .background(Theme.panelGradientTop)
         .overlay(alignment: .bottom) { CardDivider() }
     }
 
@@ -477,8 +477,9 @@ struct ClientRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, ClientColumns.inset)
-            .padding(.vertical, 11)
-            .background(hovered ? Theme.fill.opacity(0.6) : Color.clear)
+            .padding(.vertical, 8)
+            .frame(minHeight: Theme.clientTableRowHeight)
+            .background(hovered ? Theme.rowHover : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

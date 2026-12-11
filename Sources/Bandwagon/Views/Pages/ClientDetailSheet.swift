@@ -20,6 +20,7 @@ struct ClientDetailSheet: View {
     @State private var pendingEnable: Bool?
 
     @State private var editing = false
+    @FocusState private var quotaFocused: Bool
     @State private var form = LimitsForm()
     @State private var formStart = LimitsForm()
 
@@ -47,7 +48,7 @@ struct ClientDetailSheet: View {
                 missing
             }
         }
-        .frame(width: 540)
+        .frame(width: Theme.detailSheetWidth)
         // Esc dismisses, like every macOS sheet: Done is the only visible
         // button (changes apply immediately, nothing to cancel), so the
         // cancel shortcut rides on a hidden button (Batch H).
@@ -84,10 +85,10 @@ struct ClientDetailSheet: View {
     private func content(_ client: Client) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header(client)
-                .padding(20)
+                .padding(22)
             CardDivider()
 
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 18) {
                 stats(client)
                 subscription(client)
                 management(client)
@@ -107,7 +108,7 @@ struct ClientDetailSheet: View {
                     )
                 }
             }
-            .padding(20)
+            .padding(22)
 
             CardDivider()
             HStack {
@@ -123,7 +124,7 @@ struct ClientDetailSheet: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 22)
             .padding(.vertical, 12)
         }
         .task(id: client.subId) { await loadLink(client) }
@@ -240,7 +241,7 @@ struct ClientDetailSheet: View {
                         } label: {
                             Label(linkCopied ? "已复制" : "复制链接", systemImage: linkCopied ? "checkmark" : "doc.on.doc")
                         }
-                        .controlSize(.small)
+                        .buttonStyle(SecondaryButtonStyle(size: .small))
                     }
                 }
                 .onChange(of: linkFormat) { linkCopied = false }
@@ -271,7 +272,7 @@ struct ClientDetailSheet: View {
     private func management(_ client: Client) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionTitle("管理")
-                .padding(.bottom, 4)
+                .padding(.bottom, 8)
 
             actionRow(title: "启用", detail: "停用后该客户端立即无法连接，数据与配额保留。") {
                 Toggle("启用", isOn: Binding(
@@ -322,10 +323,10 @@ struct ClientDetailSheet: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(Theme.ui(13, weight: .medium))
+                    .font(Theme.ui(14, weight: .medium))
                 if let detail {
                     Text(detail)
-                        .font(Theme.ui(11.5))
+                        .font(Theme.ui(12))
                         .foregroundStyle(Theme.secondaryText)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -333,7 +334,11 @@ struct ClientDetailSheet: View {
             Spacer(minLength: 12)
             trailing()
         }
-        .padding(.vertical, 10)
+        .frame(
+            minHeight: detail == nil
+                ? Theme.groupedRowHeight
+                : Theme.groupedSubtitleRowHeight
+        )
     }
 
     private func limitsEditor(_ client: Client) -> some View {
@@ -344,9 +349,39 @@ struct ClientDetailSheet: View {
                         .font(Theme.label)
                         .foregroundStyle(Theme.secondaryText)
                     HStack(spacing: 8) {
-                        TextField("配额", value: $form.quotaGB, format: .number.precision(.fractionLength(0...2)))
-                            .textFieldStyle(.roundedBorder)
+                        TextField("配额", value: $form.quotaGB, format: .number.precision(.fractionLength(0...2)), prompt: Text(""))
+                            .textFieldStyle(.plain)
+                            .font(Theme.figure(13, weight: .medium))
+                            .focused($quotaFocused)
+                            .padding(.horizontal, 11)
                             .frame(width: 104, height: Theme.controlHeight)
+                            .background(
+                                Theme.controlSurface,
+                                in: RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                                    .strokeBorder(
+                                        quotaFocused ? Theme.accent.opacity(0.55) : Theme.controlBorder,
+                                        lineWidth: 1
+                                    )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                                    .strokeBorder(Theme.controlHighlight, lineWidth: 1)
+                            )
+                            .overlay {
+                                if quotaFocused {
+                                    RoundedRectangle(
+                                        cornerRadius: Theme.fieldRadius + 2,
+                                        style: .continuous
+                                    )
+                                    .strokeBorder(Theme.focusRing, lineWidth: 2)
+                                    .padding(-3)
+                                }
+                            }
+                            .shadow(color: Theme.controlShadow, radius: 2, y: 1)
+                            .opacity(form.unlimited ? 0.55 : 1)
                             .disabled(form.unlimited)
                             .multilineTextAlignment(.trailing)
                         Text("GB")
@@ -383,7 +418,7 @@ struct ClientDetailSheet: View {
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack {
+            HStack(spacing: 12) {
                 Spacer()
                 Button("取消") {
                     editing = false
@@ -395,8 +430,8 @@ struct ClientDetailSheet: View {
                     .disabled(working || changes(for: client).isEmpty || (!form.unlimited && form.quotaGB <= 0))
             }
         }
-        .padding(14)
-        .background(Theme.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+        .padding(16)
+        .insetSurface()
     }
 
     // MARK: - Confirmation
