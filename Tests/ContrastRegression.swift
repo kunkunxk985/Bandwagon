@@ -25,6 +25,7 @@ struct ContrastRegression {
         let tertiary = try pair(theme, "tertiaryText")
         let canvas = try pair(theme, "canvas")
         let surface = try pair(theme, "surface")
+        let elevated = try pair(theme, "elevated")
 
         require(
             secondary == HexPair(light: 0x616161, dark: 0xC6C6C6),
@@ -35,12 +36,16 @@ struct ContrastRegression {
             "tertiaryText hex drifted; update this test's golden values on purpose"
         )
         require(
-            canvas == HexPair(light: 0xF5F6F8, dark: 0x131416),
+            canvas == HexPair(light: 0xF5F6F8, dark: 0x0B0C0E),
             "canvas hex drifted; update this test's golden values on purpose"
         )
         require(
-            surface == HexPair(light: 0xFFFFFF, dark: 0x1B1C1F),
+            surface == HexPair(light: 0xFFFFFF, dark: 0x1E2025),
             "surface hex drifted; update this test's golden values on purpose"
+        )
+        require(
+            elevated == HexPair(light: 0xFFFFFF, dark: 0x282A30),
+            "elevated hex drifted; update this test's golden values on purpose"
         )
 
         for (name, token, floor) in [
@@ -52,6 +57,7 @@ struct ContrastRegression {
                 ("light/canvas", token.light, canvas.light),
                 ("dark/surface", token.dark, surface.dark),
                 ("dark/canvas", token.dark, canvas.dark),
+                ("dark/elevated", token.dark, elevated.dark),
             ] as [(String, UInt32, UInt32)] {
                 let ratio = contrast(fg, bg)
                 require(
@@ -60,6 +66,22 @@ struct ContrastRegression {
                 )
             }
         }
+
+        // Dark surface ladder (decheapening): the old canvas #131416 and
+        // surface #1B1C1F sat 4.0 L* apart, so cards never lifted off the
+        // window — measured on the user's screenshots. Each rung must be
+        // visibly lighter than the one below it: canvas → surface ≥ 7 L*,
+        // surface → elevated ≥ 4 L*.
+        let ladder = lightness(surface.dark) - lightness(canvas.dark)
+        require(
+            ladder >= 7,
+            "dark surface must sit at least 7 L* above dark canvas, got \(String(format: "%.1f", ladder))"
+        )
+        let rise = lightness(elevated.dark) - lightness(surface.dark)
+        require(
+            rise >= 4,
+            "dark elevated must sit at least 4 L* above dark surface, got \(String(format: "%.1f", rise))"
+        )
 
         print("PASS text-token contrast ratios")
     }
@@ -92,6 +114,13 @@ struct ContrastRegression {
     private static func contrast(_ fg: UInt32, _ bg: UInt32) -> Double {
         let a = luminance(fg), b = luminance(bg)
         return (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    }
+
+    /// CIE L* lightness, for the surface ladder: WCAG ratios compress
+    /// dark-on-dark steps, so the rungs are pinned in L* instead.
+    private static func lightness(_ hex: UInt32) -> Double {
+        let l = luminance(hex)
+        return l <= 0.008856 ? 903.3 * l : 116 * pow(l, 1.0 / 3.0) - 16
     }
 
     private static func source(_ path: String) throws -> String {
