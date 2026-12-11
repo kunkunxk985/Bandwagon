@@ -120,13 +120,12 @@ struct SettingsView: View {
             .frame(maxWidth: 720, alignment: .leading)
         }
         .navigationTitle("设置")
-        .background {
-            Button("保存设置", action: performSave)
-                .keyboardShortcut("s", modifiers: .command)
-                .opacity(0)
-                .frame(width: 0, height: 0)
-                .accessibilityHidden(true)
-        }
+        // ⌘S lives in the File menu now (Batch H); publish the save
+        // action and its enabled state while this page is on screen.
+        .focusedSceneValue(
+            \.settingsSave,
+            SettingsSaveCommand(isEnabled: isDirty && !saving, save: performSave)
+        )
         .onAppear { draft = model.settings }
         .onChange(of: model.settings) { _, latest in
             guard !isDirty else { return }
@@ -231,35 +230,13 @@ struct SettingsView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.9)) {
-                    isOpen.wrappedValue.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    SettingsIcon(systemName: icon)
-
-                    Text(title)
-                        .font(Theme.ui(14, weight: .semibold))
-                        .foregroundStyle(.primary)
-
-                    Spacer()
-
-                    if !hideStatusPill {
-                        StatusPill(
-                            title: configured ? "已配置" : "未配置",
-                            tone: configured ? .success : .neutral
-                        )
-                    }
-
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            SettingsSectionHeader(
+                title: title,
+                icon: icon,
+                isOpen: isOpen,
+                configured: configured,
+                hideStatusPill: hideStatusPill
+            )
 
             VStack(alignment: .leading, spacing: 0) {
                 CardDivider()
@@ -276,7 +253,7 @@ struct SettingsView: View {
             .allowsHitTesting(isOpen.wrappedValue)
             .accessibilityHidden(!isOpen.wrappedValue)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
         .compositingGroup()
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
@@ -299,7 +276,7 @@ struct SettingsView: View {
             .labelsHidden()
             .frame(width: 132)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
     }
 
@@ -327,7 +304,7 @@ struct SettingsView: View {
             .labelsHidden()
             .frame(width: 132)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
     }
 
@@ -356,7 +333,7 @@ struct SettingsView: View {
                 .labelsHidden()
                 .toggleStyle(.switch)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
     }
 
@@ -518,5 +495,61 @@ private struct SettingsIcon: View {
             .foregroundStyle(.secondary)
             .frame(width: 30, height: 30)
             .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+    }
+}
+
+/// Collapsible section header. Its own view so hover state has somewhere to
+/// live: the row answers the pointer with the inset fill (Batch H). The
+/// label pads out and the button pads back by the same amount, so the
+/// hover wash extends past the text without moving anything.
+private struct SettingsSectionHeader: View {
+    var title: String
+    var icon: String
+    @Binding var isOpen: Bool
+    var configured: Bool
+    var hideStatusPill: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    var body: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.9)) {
+                isOpen.toggle()
+            }
+        } label: {
+            HStack(spacing: 12) {
+                SettingsIcon(systemName: icon)
+
+                Text(title)
+                    .font(Theme.ui(14, weight: .semibold))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                if !hideStatusPill {
+                    StatusPill(
+                        title: configured ? "已配置" : "未配置",
+                        tone: configured ? .success : .neutral
+                    )
+                }
+
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(
+                hovered ? Theme.fill.opacity(0.6) : Color.clear,
+                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, -10)
+        .padding(.vertical, -8)
+        .onHover { hovered = $0 }
     }
 }

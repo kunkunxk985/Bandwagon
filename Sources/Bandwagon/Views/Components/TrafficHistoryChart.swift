@@ -65,7 +65,8 @@ struct TrafficHistoryChart: View {
             TrafficMetric(
                 title: "区间上传",
                 value: TrafficChartData.valueLabel(summary.outboundTotal),
-                color: Theme.accent
+                color: Theme.accent,
+                dashed: true
             )
             StatDivider(height: 38)
             // Combined, not single-direction: this tile sits beside the average, and
@@ -373,7 +374,7 @@ private struct FocusCard: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Theme.fill.opacity(0.7), in: RoundedRectangle(cornerRadius: Theme.controlRadius + 1, style: .continuous))
+        .background(Theme.fill.opacity(0.7), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
     }
 }
 
@@ -383,14 +384,21 @@ private struct TrafficMetric: View {
     /// Series colour when the figure belongs to one plotted line; nil for derived
     /// figures, which then carry no swatch.
     let color: Color?
+    /// Upload is dashed in the plot, so its sample is dashed too — the same
+    /// line-sample vocabulary as the mini card and focus card (Batch H;
+    /// this row kept the old square swatch).
+    var dashed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if let color {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(color)
-                        .frame(width: 8, height: 8)
+                    Path { path in
+                        path.move(to: CGPoint(x: 0, y: 2))
+                        path.addLine(to: CGPoint(x: 14, y: 2))
+                    }
+                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dashed ? [4, 3] : []))
+                    .frame(width: 14, height: 4)
                 }
                 Text(title)
                     .font(Theme.label)

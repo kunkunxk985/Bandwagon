@@ -159,7 +159,7 @@ struct UICompositionRegression {
         )
         require(
             contentView.contains("case .vps: \"服务器\"") &&
-            contentView.contains("Button(\"服务器\")") &&
+            app.contains("pageButton(.vps, shortcut: \"2\")") &&
             !contentView.contains("\"VPS\"") &&
             vps.contains("PageHeader(title: \"服务器\"") &&
             vps.contains(".navigationTitle(\"服务器\")") &&
@@ -780,7 +780,51 @@ struct UICompositionRegression {
             "Packaging must fetch the Fontshare kits at build time and copy them into the app bundle, failing loudly if a font is missing"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, and quota bars")
+        // Batch H (detail polish): dedup, skeleton alignment, hover, menus.
+        require(
+            app.contains("CommandMenu(\"显示\")") &&
+            app.contains("pageButton(.overview, shortcut: \"1\")") &&
+            app.contains("pageButton(.clients, shortcut: \"3\")") &&
+            app.contains("pageButton(.settings, shortcut: \",\")") &&
+            app.contains("Button(\"保存设置\")") &&
+            contentView.contains("focusedSceneValue(\\.selectedTab, $tab)") &&
+            settings.contains("\\.settingsSave") &&
+            !contentView.contains("keyboardShortcut(\"1\"") &&
+            !settings.contains("keyboardShortcut(\"s\""),
+            "Page switching and settings save live in real menus via focused values, not zero-size hidden buttons"
+        )
+        require(
+            !forecastViews.contains("forecast.detail") &&
+            miniTraffic.contains("峰值日") &&
+            !miniTraffic.contains("stat(title: \"日均\"") &&
+            !overview.contains("updatedLabel"),
+            "今日/日均 appear once (the hero), 更新于 once (the toolbar); the mini card footer reports peak day and week total instead"
+        )
+        require(
+            occurrences(of: "metricColumn", in: skeleton) == 5 &&
+            occurrences(of: "ForEach(0..<3", in: skeleton) == 2,
+            "Skeletons mirror the real layout: four hero metric columns, three-column system specs"
+        )
+        require(
+            sharedComponents.contains("underline(hovered)") &&
+            sharedComponents.contains("PrimaryButtonBody") &&
+            sharedComponents.contains("SecondaryButtonBody") &&
+            settings.contains("SettingsSectionHeader") &&
+            clients.contains("hoveredMode"),
+            "Pill buttons, panel links, settings section headers and sort headers answer the pointer with hover feedback"
+        )
+        require(
+            clients.contains("actionTitle: \"清除筛选\"") &&
+            clients.contains(".frame(height: 6)") &&
+            trafficChart.contains("dashed: true") &&
+            !trafficChart.contains("RoundedRectangle(cornerRadius: 2") &&
+            detail.contains("keyboardShortcut(.cancelAction)") &&
+            !settings.contains(".padding(18)") &&
+            !clients.contains("Panel(padding: 18)"),
+            "Filtered empty state offers 清除筛选, quota bar matches UsageBar at 6pt, chart legend is one line-sample vocabulary, the detail sheet closes on Esc, panel padding is one value"
+        )
+
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, quota bars, and detail polish")
     }
 
     private static func source(_ path: String) throws -> String {

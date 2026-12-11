@@ -54,7 +54,7 @@ struct ClientsView: View {
     private func header(_ clients: [Client]) -> some View {
         let warnCount = clients.filter(\.isWarned).count
         return VStack(alignment: .leading, spacing: Theme.gap) {
-            Panel(padding: 18) {
+            Panel(padding: 20) {
                 HStack(spacing: 20) {
                     SummaryTile(title: "客户端", value: "\(clients.count)")
                     StatDivider(height: 40)
@@ -201,17 +201,21 @@ struct ClientsView: View {
         }
     }
 
+    /// Filter/search matched nothing. Same StatusCard shape as the other
+    /// empty states, with the way out attached (Batch H).
     private var filteredEmptyState: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 22))
-                .foregroundStyle(.tertiary)
-            Text("没有匹配的客户端")
-                .font(Theme.ui(13, weight: .medium))
-                .foregroundStyle(Theme.secondaryText)
-        }
-        .padding(.vertical, 64)
-        .frame(maxWidth: .infinity)
+        StatusCard(
+            title: "没有匹配的客户端",
+            message: "当前筛选或搜索条件下没有客户端，清除后显示全部。",
+            icon: "magnifyingglass",
+            tint: .secondary,
+            action: {
+                filter = .all
+                query = ""
+            },
+            actionTitle: "清除筛选"
+        )
+        .padding(.horizontal, Theme.pagePadding)
     }
 
     private var visibleClients: [Client] {
@@ -271,6 +275,7 @@ struct ClientsView: View {
 private struct ClientTableHeader: View {
     @Binding var sort: ClientsView.SortMode
     @Binding var ascending: Bool
+    @State private var hoveredMode: ClientsView.SortMode?
 
     var body: some View {
         ClientColumnLayout {
@@ -294,8 +299,11 @@ private struct ClientTableHeader: View {
 
     /// A column title that sorts by that column; clicking the active column again
     /// flips the direction. The active one is darker and carries the arrow.
+    /// Hover washes the cell so the title reads as clickable (Batch H); the
+    /// label pads out and the button pads back, so columns do not move.
     private func sortable(_ mode: ClientsView.SortMode, alignment: HorizontalAlignment) -> some View {
         let active = sort == mode
+        let hovered = hoveredMode == mode
         return Button {
             if active {
                 ascending.toggle()
@@ -312,9 +320,24 @@ private struct ClientTableHeader: View {
             }
             .foregroundStyle(active ? AnyShapeStyle(.primary) : AnyShapeStyle(Theme.secondaryText))
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .background(
+                hovered ? Theme.fill.opacity(0.6) : Color.clear,
+                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, -6)
+        .padding(.vertical, -4)
+        .onHover { hovering in
+            if hovering {
+                hoveredMode = mode
+            } else if hoveredMode == mode {
+                hoveredMode = nil
+            }
+        }
         .help("按\(mode.rawValue)排序")
         .accessibilityLabel("按\(mode.rawValue)排序")
         .accessibilityValue(active ? (ascending ? "升序" : "降序") : "")
@@ -358,7 +381,9 @@ private struct QuotaCell: View {
                             .frame(width: proxy.size.width * fraction)
                     }
                 }
-                .frame(height: 4)
+                // 6pt, matching UsageBar: at 4 the filled length was hard
+                // to read at small fractions (Batch H).
+                .frame(height: 6)
             }
         } else {
             Text("不限")

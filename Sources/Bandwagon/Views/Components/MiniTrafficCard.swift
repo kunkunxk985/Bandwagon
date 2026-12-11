@@ -35,14 +35,13 @@ struct MiniTrafficCard: View {
         buckets.reduce(0) { saturatingAdd($0, saturatingAdd($1.inbound, $1.outbound)) }
     }
 
-    private var todayTotal: Int? {
-        guard let last = buckets.last, Calendar.current.isDateInToday(last.day) else { return nil }
-        return saturatingAdd(last.inbound, last.outbound)
-    }
-
-    private var dailyAverage: Int {
-        guard !buckets.isEmpty else { return 0 }
-        return dayTotal / buckets.count
+    /// Busiest single day in the window, combined directions. The footer
+    /// used to repeat the hero's 今日/日均; peak and week total are the
+    /// figures this card can add instead (Batch H).
+    private var peakDay: DailyBucket? {
+        buckets.max {
+            saturatingAdd($0.inbound, $0.outbound) < saturatingAdd($1.inbound, $1.outbound)
+        }
     }
 
     var body: some View {
@@ -162,18 +161,15 @@ struct MiniTrafficCard: View {
 
     private var footer: some View {
         HStack(spacing: 18) {
-            stat(
-                title: todayTotal != nil ? "今日" : "最新一天",
-                value: TrafficChartData.valueLabel(todayTotal ?? lastDayTotal)
-            )
+            if let peakDay {
+                stat(
+                    title: "峰值日 \(dayLabel(peakDay.day))",
+                    value: TrafficChartData.valueLabel(saturatingAdd(peakDay.inbound, peakDay.outbound))
+                )
+            }
             Spacer(minLength: 8)
-            stat(title: "日均", value: TrafficChartData.valueLabel(dailyAverage))
+            stat(title: "7 天合计", value: TrafficChartData.valueLabel(dayTotal))
         }
-    }
-
-    private var lastDayTotal: Int {
-        guard let last = buckets.last else { return 0 }
-        return saturatingAdd(last.inbound, last.outbound)
     }
 
     private func stat(title: String, value: String) -> some View {

@@ -28,6 +28,8 @@ private struct SkeletonBlock: View {
 }
 
 /// Ring and stat row shaped like `UsageHero`, for overview and VPS loading.
+/// Four metric columns — 今日/日均/剩余/距重置 — matching the real hero
+/// since PR #45 filled its middle (Batch H; the skeleton kept two).
 struct UsageHeroSkeleton: View {
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
@@ -45,13 +47,16 @@ struct UsageHeroSkeleton: View {
             }
             .layoutPriority(1)
 
-            Spacer(minLength: 16)
-
             HStack(spacing: 0) {
                 metricColumn
                 StatDivider(height: 40)
                 metricColumn
+                StatDivider(height: 40)
+                metricColumn
+                StatDivider(height: 40)
+                metricColumn
             }
+            .frame(maxWidth: .infinity)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("正在加载用量")
@@ -63,8 +68,9 @@ struct UsageHeroSkeleton: View {
             SkeletonBlock(width: 64, height: 20, cornerRadius: 5)
             SkeletonBlock(width: 48, height: 10)
         }
-        .frame(minWidth: 96, alignment: .leading)
-        .padding(.horizontal, 20)
+        .frame(minWidth: 80, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
     }
 }
 
@@ -117,22 +123,32 @@ struct ClientsLoadingSkeleton: View {
     private let rowCount = 9
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.gap) {
-            Panel(padding: 18) {
-                HStack(spacing: 20) {
-                    ForEach(0..<4, id: \.self) { _ in
-                        VStack(alignment: .leading, spacing: 6) {
-                            SkeletonBlock(width: 40, height: 10)
-                            SkeletonBlock(width: 36, height: 20, cornerRadius: 5)
-                        }
+        // Spacing 0: the header block carries its own bottom inset, as in
+        // the real page, so the table panel lands at the same offset.
+        VStack(alignment: .leading, spacing: 0) {
+            // Summary panel and the filter/search row are separate in the
+            // real page — the row sits outside the panel (Batch H).
+            VStack(alignment: .leading, spacing: Theme.gap) {
+                Panel(padding: 20) {
+                    HStack(spacing: 20) {
+                        summaryTile
+                        StatDivider(height: 40)
+                        summaryTile
+                        StatDivider(height: 40)
+                        summaryTile
+                        StatDivider(height: 40)
+                        summaryTile
                     }
                 }
-                CardDivider()
-                    .padding(.vertical, 14)
-                SkeletonBlock(height: 28, cornerRadius: Theme.controlRadius)
+
+                HStack(spacing: 12) {
+                    SkeletonBlock(width: 280, height: 28, cornerRadius: Theme.controlRadius)
+                    Spacer(minLength: 12)
+                    SkeletonBlock(width: 220, height: 28, cornerRadius: Theme.controlRadius)
+                }
             }
             .padding(.horizontal, Theme.pagePadding)
-            .padding(.bottom, 2)
+            .padding(.bottom, 14)
 
             Panel(padding: 0) {
                 ClientColumnLayout {
@@ -166,6 +182,13 @@ struct ClientsLoadingSkeleton: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("正在加载客户端列表")
+    }
+
+    private var summaryTile: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SkeletonBlock(width: 40, height: 10)
+            SkeletonBlock(width: 36, height: 20, cornerRadius: 5)
+        }
     }
 
     private var clientRow: some View {
@@ -211,14 +234,17 @@ struct VPSLoadingSkeleton: View {
         .accessibilityLabel("正在加载服务器信息")
     }
 
+    /// Three columns like the real spec sheet (Batch H; the skeleton kept
+    /// the old two), three rows for the usual eight items, short last row
+    /// padded with a clear cell to hold the grid.
     private var systemSkeleton: some View {
         Panel(padding: 0) {
             SkeletonBlock(width: 72, height: 13, cornerRadius: 4)
                 .padding(.horizontal, 20)
-                .padding(.top, 18)
+                .padding(.top, 20)
                 .padding(.bottom, 4)
 
-            ForEach(0..<4, id: \.self) { index in
+            ForEach(0..<3, id: \.self) { index in
                 if index > 0 {
                     CardDivider()
                         .padding(.horizontal, 20)
@@ -226,9 +252,14 @@ struct VPSLoadingSkeleton: View {
                 HStack(alignment: .top, spacing: 20) {
                     specCell
                     specCell
+                    if index < 2 {
+                        specCell
+                    } else {
+                        Color.clear.frame(maxWidth: .infinity)
+                    }
                 }
                 .padding(.horizontal, 20)
-                .padding(.vertical, 14)
+                .padding(.vertical, 10)
             }
         }
     }

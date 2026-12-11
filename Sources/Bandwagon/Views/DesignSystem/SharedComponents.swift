@@ -65,14 +65,19 @@ extension PanelHeader where Trailing == EmptyView {
 }
 
 /// Accent text link with a chevron, for jumping from a summary to its detail page.
+/// Hover underlines the word — the pointer has to confirm this is clickable
+/// (Batch H; only the sidebar and table rows answered the pointer before).
 struct PanelLink: View {
     var title: String
     var action: () -> Void
+
+    @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 3) {
                 Text(title)
+                    .underline(hovered)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
             }
@@ -81,41 +86,76 @@ struct PanelLink: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .onHover { hovered = $0 }
     }
 }
 
 /// Primary action: one solid blue pill per screen (CTA.gallery formula).
 /// 40pt tall, full pill, white Satoshi label. A screen keeps exactly one;
-/// every other action is an outline pill or a text link.
+/// every other action is an outline pill or a text link. Hover lifts the
+/// fill a step so the pill answers the pointer (Batch H).
 struct PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.ui(14, weight: .medium))
-            .foregroundStyle(.white)
-            .padding(.horizontal, 20)
-            .frame(height: 40)
-            .background(Theme.accentFill, in: Capsule())
-            .opacity(isEnabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
+        PrimaryButtonBody(label: configuration.label, isPressed: configuration.isPressed)
+    }
+
+    private struct PrimaryButtonBody<Label: View>: View {
+        let label: Label
+        let isPressed: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovered = false
+
+        var body: some View {
+            label
+                .font(Theme.ui(14, weight: .medium))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 20)
+                .frame(height: 40)
+                .background(Theme.accentFill, in: Capsule())
+                .overlay {
+                    if hovered && isEnabled {
+                        Capsule().fill(Color.white.opacity(0.10))
+                    }
+                }
+                .contentShape(Capsule())
+                .opacity(isEnabled ? (isPressed ? 0.85 : 1) : 0.45)
+                .onHover { hovered = $0 }
+        }
     }
 }
 
 /// Secondary action: outline pill, same 40pt height as the primary, so the two
-/// sit on one line without fighting.
+/// sit on one line without fighting. Hover fills it with the full-strength
+/// inset fill and firms the outline (Batch H).
 struct SecondaryButtonStyle: ButtonStyle {
-    @Environment(\.isEnabled) private var isEnabled
-
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(Theme.ui(14, weight: .medium))
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 20)
-            .frame(height: 40)
-            .background(Theme.surface, in: Capsule())
-            // Stronger than the panel hairline: an outline button has to read as one.
-            .overlay(Capsule().strokeBorder(Color.primary.opacity(0.18), lineWidth: 1))
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.45)
+        SecondaryButtonBody(label: configuration.label, isPressed: configuration.isPressed)
+    }
+
+    private struct SecondaryButtonBody<Label: View>: View {
+        let label: Label
+        let isPressed: Bool
+        @Environment(\.isEnabled) private var isEnabled
+        @State private var hovered = false
+
+        var body: some View {
+            label
+                .font(Theme.ui(14, weight: .medium))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 20)
+                .frame(height: 40)
+                .background(hovered && isEnabled ? Theme.fill : Theme.surface, in: Capsule())
+                // Stronger than the panel hairline: an outline button has to read as one.
+                .overlay(
+                    Capsule().strokeBorder(
+                        Color.primary.opacity(hovered && isEnabled ? 0.30 : 0.18),
+                        lineWidth: 1
+                    )
+                )
+                .contentShape(Capsule())
+                .opacity(isEnabled ? (isPressed ? 0.7 : 1) : 0.45)
+                .onHover { hovered = $0 }
+        }
     }
 }
 
