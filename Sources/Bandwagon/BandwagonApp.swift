@@ -106,8 +106,8 @@ struct BandwagonApp: App {
     /// One 显示-menu page item, checkmarked when it is the current page.
     /// Disabled while the main window is not showing the shell (first-run
     /// wizard), when no tab binding is published.
-    @CommandsBuilder
-    private func pageButton(_ tab: ContentView.Tab, shortcut: KeyEquivalent) -> some Commands {
+    @ViewBuilder
+    private func pageButton(_ tab: ContentView.Tab, shortcut: KeyEquivalent) -> some View {
         Button {
             selectedTab = tab
         } label: {
