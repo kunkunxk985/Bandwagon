@@ -9,6 +9,7 @@ struct SettingsView: View {
     @State private var advancedOpen = false
     @State private var draft = AppSettings()
     @State private var saved = false
+    @State private var savedToken = UUID()
     @State private var saveFailed = false
     @State private var saving = false
     @AppStorage(MenuBarPreference.key) private var showMenuBar = true
@@ -64,10 +65,10 @@ struct SettingsView: View {
 
                         if saveFailed {
                             settingsSaveFailedBanner
-                        } else if saved {
-                            settingsSavedBanner
                         } else if isDirty {
                             unsavedChangesBanner
+                        } else if saved {
+                            settingsSavedBanner
                         }
                     }
                     .padding(.top, 18)
@@ -143,7 +144,7 @@ struct SettingsView: View {
             groupedDivider
 
             settingsSection("3X-UI",
-                icon: "person.2.fill",
+                icon: "rectangle.connected.to.line.below",
                 tone: .clients,
                 isOpen: $xuiOpen,
                 configured: draft.xuiReady
@@ -214,57 +215,42 @@ struct SettingsView: View {
             .font(Theme.ui(12, weight: .semibold))
             .foregroundStyle(Theme.secondaryText)
             .textCase(.none)
+            // Align with the grouped rows' content edge (the icon chips),
+            // not the group surface's outer edge.
+            .padding(.leading, Theme.groupedRowHorizontalPadding)
             .padding(.bottom, Theme.groupedHeadingSpacing)
     }
 
     // MARK: - Banners
 
+    // All four settings notices are the shared StatusBanner (Batch G):
+    // one wash, one border rule, no hand-rolled variants left here.
     private var unsavedChangesBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "pencil.circle.fill")
-                .foregroundStyle(Theme.accent)
-            Text("有未保存的更改")
-                .font(Theme.ui(13, weight: .medium))
-            Spacer(minLength: 8)
-            Text("⌘S")
-                .font(Theme.ui(12, weight: .medium).monospacedDigit())
-                .foregroundStyle(Theme.secondaryText)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
-                .strokeBorder(Theme.accent.opacity(0.28), lineWidth: 1)
+        StatusBanner(
+            title: "有未保存的更改",
+            icon: "pencil.circle.fill",
+            tint: Theme.accent,
+            trailingText: "⌘S"
         )
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
 
     private var settingsSaveFailedBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Theme.pillWarningText)
-            Text("设置未能写入 settings.json，请检查 ~/Library/Application Support/Bandwagon/ 权限后重试")
-                .font(Theme.ui(13, weight: .medium))
-            Spacer(minLength: 8)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(Theme.warning.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+        StatusBanner(
+            title: "设置未能写入 settings.json",
+            message: "请检查 ~/Library/Application Support/Bandwagon/ 权限后重试",
+            icon: "exclamationmark.triangle.fill",
+            tint: Theme.pillWarningText
+        )
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
 
     private var settingsSavedBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(Theme.pillSuccessText)
-            Text("已保存")
-                .font(Theme.ui(13, weight: .medium))
-            Spacer(minLength: 8)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(Theme.success.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+        StatusBanner(
+            title: "已保存",
+            icon: "checkmark.circle.fill",
+            tint: Theme.pillSuccessText
+        )
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
 
@@ -280,8 +266,15 @@ struct SettingsView: View {
             if didSave {
                 draft = model.settings
                 draft.xuiTwoFactor = ""
+                // Four seconds, not 1.8: a confirmation the user has to
+                // catch in under two seconds is a time-boxed element
+                // (Batch G, L13). The token stops an earlier save's
+                // timer from hiding a later save's banner early.
+                let token = UUID()
+                savedToken = token
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { saved = true }
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) {
+                    guard savedToken == token else { return }
                     withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { saved = false }
                 }
             }
@@ -590,18 +583,11 @@ struct SettingsView: View {
     }
 
     private func inlineError(_ message: String) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(Theme.pillWarningText)
-            Text(message)
-                .font(Theme.body)
-                .foregroundStyle(.primary)
-                .lineLimit(3)
-            Spacer()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .background(Theme.warning.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+        StatusBanner(
+            title: message,
+            icon: "exclamationmark.triangle.fill",
+            tint: Theme.pillWarningText
+        )
     }
 }
 
@@ -663,5 +649,9 @@ private struct SettingsSectionHeader: View {
                 cornerRadius: 0
             )
         )
+        // SwiftUI has no expanded-state trait for a hand-rolled
+        // disclosure row, so the open state rides in the value:
+        // VoiceOver reads the title, then 已展开 / 已折叠.
+        .accessibilityValue(isOpen ? "已展开" : "已折叠")
     }
 }

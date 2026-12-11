@@ -934,7 +934,40 @@ struct UICompositionRegression {
             "Overview, server, clients and their skeletons share the grouped row rhythm"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, quota bars, detail polish, texture foundation, and grouped rhythm")
+        // Batch G (settings guidance cleanup): wizard back button,
+        // disclosure state for VoiceOver, one banner surface, saved
+        // banner dwell, icon/heading alignment. L8's field chrome was
+        // already unified by I-2 and is locked above.
+        require(
+            onboarding.contains("Button(\"返回\")") &&
+            onboarding.contains("step = .bandwagon") &&
+            onboarding.contains("StatusBanner(") &&
+            !onboarding.contains("Label(\"未能保存设置"),
+            "Wizard step 2 must offer 返回 keeping the draft, and its save failure is a StatusBanner, not a bare label"
+        )
+        require(
+            settings.contains(".accessibilityValue(isOpen ? \"已展开\" : \"已折叠\")") &&
+            settings.contains("icon: \"rectangle.connected.to.line.below\"") &&
+            !settings.contains("person.2.fill") &&
+            settings.contains(".padding(.leading, Theme.groupedRowHorizontalPadding)"),
+            "Disclosure headers announce expanded state, the 3X-UI icon no longer means clients, and block headings align with grouped row content"
+        )
+        require(
+            occurrences(of: "StatusBanner(", in: settings) == 4 &&
+            statusViews.contains("strokeBorder(tint.opacity(0.28)") &&
+            !settings.contains("Theme.accent.opacity(0.08)") &&
+            !settings.contains("Theme.warning.opacity(0.09)") &&
+            !settings.contains("Theme.success.opacity(0.08)"),
+            "Every settings notice is the shared StatusBanner with the one wash-plus-stroke border rule; no hand-rolled banner surfaces remain"
+        )
+        require(
+            settings.contains("deadline: .now() + 4.0") &&
+            !settings.contains("+ 1.8") &&
+            settings.contains("savedToken == token"),
+            "The saved confirmation dwells four seconds and an earlier save's timer cannot hide a later one"
+        )
+
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, quota bars, detail polish, texture foundation, grouped rhythm, light mode, and settings guidance")
     }
 
     private static func source(_ path: String) throws -> String {

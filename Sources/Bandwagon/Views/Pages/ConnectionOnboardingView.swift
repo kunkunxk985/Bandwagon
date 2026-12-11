@@ -90,9 +90,12 @@ struct ConnectionOnboardingView: View {
             }
 
             if saveFailed {
-                Label("未能保存设置，请检查 ~/Library/Application Support/Bandwagon/ 权限", systemImage: "exclamationmark.triangle.fill")
-                    .font(Theme.ui(13))
-                    .foregroundStyle(Theme.pillWarningText)
+                StatusBanner(
+                    title: "未能保存设置",
+                    message: "请检查 ~/Library/Application Support/Bandwagon/ 权限后重试",
+                    icon: "exclamationmark.triangle.fill",
+                    tint: Theme.pillWarningText
+                )
             }
 
             Group {
@@ -120,14 +123,27 @@ struct ConnectionOnboardingView: View {
     private var footer: some View {
         HStack(spacing: 12) {
             if step == .xui {
-                Button("跳过") {
-                    Task { await finish(skippedXUI: true) }
+                // Back keeps the draft, so a mistyped VEID or API Key on
+                // step 1 is fixable in place instead of after the wizard.
+                Button("返回") {
+                    saveFailed = false
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+                        step = .bandwagon
+                    }
                 }
                 .buttonStyle(SecondaryButtonStyle(size: .large))
                 .disabled(saving)
             }
 
             Spacer()
+
+            if step == .xui {
+                Button("跳过") {
+                    Task { await finish(skippedXUI: true) }
+                }
+                .buttonStyle(SecondaryButtonStyle(size: .large))
+                .disabled(saving)
+            }
 
             if step == .bandwagon {
                 Button(primaryTitle) {
