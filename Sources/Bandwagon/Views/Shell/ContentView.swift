@@ -4,7 +4,6 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: Tab = .overview
-    @State private var sidebarHover: Tab?
 
     enum Tab: String, Hashable, CaseIterable, Identifiable {
         case overview, vps, clients, settings
@@ -53,9 +52,9 @@ struct ContentView: View {
                         case .settings: SettingsView()
                         }
                     }
-                    // A plain cross-fade; sliding whole pages was more motion than a tab
-                    // switch deserves.
-                    .transition(.opacity)
+                    // Cross-fade with a 4pt settle (Batch I); sliding whole
+                    // pages was more motion than a tab switch deserves.
+                    .transition(.opacity.combined(with: .offset(y: 4)))
                 }
                 // The status bar lives under the content only: the sidebar runs
                 // full height to the window bottom, so no seam sits beneath it.
@@ -91,7 +90,7 @@ struct ContentView: View {
                 await DevSnapshot.run(model: model) { tab = $0 }
             }
         }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: tab)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: tab)
     }
 
     static func updatedLabel(_ timestamp: Double, now: Date) -> String {
@@ -108,20 +107,20 @@ struct ContentView: View {
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 9) {
-                BrandMark(size: 24)
+                BrandMark(size: 26)
                 Text("Bandwagon")
                     .font(Theme.ui(14, weight: .semibold))
             }
             .padding(.horizontal, 18)
-            .padding(.top, 16)
-            .padding(.bottom, 26)
+            .padding(.top, 14)
+            .padding(.bottom, 20)
 
-            VStack(spacing: 4) {
+            VStack(spacing: 2) {
                 ForEach(Tab.primary) { item in
                     sidebarItem(item)
                 }
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 8)
 
             Spacer()
 
@@ -138,27 +137,32 @@ struct ContentView: View {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+                .background(Theme.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
             }
 
+            // Settings is pinned apart from the main navigation: a
+            // hairline and a breath of space say so (Batch I).
+            Rectangle()
+                .fill(Theme.hairline)
+                .frame(height: 1)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 10)
+
             sidebarItem(.settings)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 8)
                 .padding(.bottom, 14)
         }
         .background {
             VisualEffectView(material: .sidebar)
                 .ignoresSafeArea()
         }
-        .navigationSplitViewColumnWidth(min: 196, ideal: 214, max: 232)
+        .navigationSplitViewColumnWidth(min: 196, ideal: 208, max: 224)
     }
 
     private func sidebarItem(_ item: Tab) -> some View {
-        SidebarButton(item: item, tab: $tab, isHovered: sidebarHover == item)
-            .onHover { hovering in
-                if hovering { sidebarHover = item } else if sidebarHover == item { sidebarHover = nil }
-            }
+        SidebarButton(item: item, tab: $tab)
     }
 
     private var pageBackground: some View {
@@ -167,40 +171,77 @@ struct ContentView: View {
     }
 }
 
+/// One sidebar destination. Tighter than the old 38pt row (Batch I):
+/// 34pt tall, 13pt label, and a selected fill strong enough to find at
+/// a glance — at accent 12% it dissolved into the sidebar material.
 private struct SidebarButton: View {
     let item: ContentView.Tab
     @Binding var tab: ContentView.Tab
-    var isHovered: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.18, dampingFraction: 0.9)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
                 tab = item
             }
         } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 9) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: 15, weight: .medium))
                     .foregroundStyle(tab == item ? Theme.accent : Color.secondary)
-                    .frame(width: 20)
+                    .frame(width: 22)
                 Text(item.title)
-                    .font(Theme.ui(14, weight: tab == item ? .semibold : .regular))
+                    .font(Theme.ui(13, weight: tab == item ? .semibold : .medium))
                     .foregroundStyle(.primary)
                 Spacer()
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(
-                tab == item
-                ? Theme.accent.opacity(0.12)
-                : (isHovered ? Theme.fill : Color.clear),
-                in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-            )
-            .contentShape(Rectangle())
+            .frame(height: 34)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SidebarButtonStyle(selected: tab == item))
         .accessibilityAddTraits(tab == item ? .isSelected : [])
+    }
+}
+
+private struct SidebarButtonStyle: ButtonStyle {
+    var selected: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        SidebarButtonBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            selected: selected
+        )
+    }
+
+    private struct SidebarButtonBody<Label: View>: View {
+        let label: Label
+        let isPressed: Bool
+        var selected: Bool
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var hovered = false
+
+        var body: some View {
+            let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+            label
+                .background(fill, in: shape)
+                .overlay {
+                    if selected {
+                        shape.strokeBorder(Theme.sidebarHighlight, lineWidth: 1)
+                    }
+                }
+                .contentShape(shape)
+                .scaleEffect(isPressed && !reduceMotion ? 0.99 : 1)
+                .animation(.easeOut(duration: 0.12), value: hovered)
+                .animation(.easeOut(duration: 0.18), value: selected)
+                .onHover { hovered = $0 }
+        }
+
+        private var fill: Color {
+            if selected { return Theme.sidebarSelection }
+            if isPressed { return Theme.sidebarPressed }
+            return hovered ? Theme.fill : Color.clear
+        }
     }
 }
 

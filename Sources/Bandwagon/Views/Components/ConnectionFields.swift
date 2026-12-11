@@ -118,7 +118,7 @@ enum ConnectionFields {
             }
             .frame(maxWidth: .infinity)
         }
-        .buttonStyle(PrimaryButtonStyle())
+        .buttonStyle(PrimaryButtonStyle(size: .large))
         .disabled(saving || !enabled)
         .padding(.top, 4)
     }

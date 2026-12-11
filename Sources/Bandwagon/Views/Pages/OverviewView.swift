@@ -334,11 +334,13 @@ struct OverviewView: View {
 
 private struct TopClientRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let rank: Int
     let client: Client
 
     @State private var copied = false
     @State private var hovered = false
+    @State private var copyHovered = false
     @FocusState private var copyFocused: Bool
 
     var body: some View {
@@ -377,15 +379,20 @@ private struct TopClientRow: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                     copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                         copied = false
                     }
                 } label: {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
-                        // 28×28 hit area (macOS default); the glyph stays 11pt.
+                        .contentTransition(.symbolEffect(.replace))
+                        // S-tier icon button (Batch I): 28×28, hover wash.
                         .frame(width: 28, height: 28)
+                        .background(
+                            copyHovered ? Theme.rowHover : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -396,6 +403,9 @@ private struct TopClientRow: View {
                 // Focus keeps the button visible: hover alone hides it from
                 // keyboard users, whose focus ring vanished with the button.
                 .focused($copyFocused)
+                .onHover { copyHovered = $0 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
                 .opacity(hovered || copied || copyFocused ? 1 : 0)
             }
             .padding(.leading, 16)

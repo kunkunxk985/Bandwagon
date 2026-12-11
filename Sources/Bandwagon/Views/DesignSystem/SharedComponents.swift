@@ -4,16 +4,19 @@ import SwiftUI
 /// ring meter and quota hero. Pages compose these; the colour and type tokens
 /// they use live in `Theme.swift`.
 
-/// The one container. A flat surface with a hairline border; nothing glows, nothing
-/// floats. Pages compose panels rather than nesting cards inside cards.
+/// The one container. A panel surface with material depth — derived
+/// gradient, highlight edge, two soft shadows (Batch I) — over the
+/// unchanged base ladder. Pages compose panels rather than nesting cards
+/// inside cards.
 struct Panel<Content: View>: View {
     /// Standard panel padding is 20. The hero keeps 24 (documented at its
     /// call site); 0 is only for full-bleed row cards whose dividers run
     /// edge to edge.
     var padding: CGFloat = 20
-    /// Override the panel fill — the overview hero uses the altitude
-    /// gradient. Everything else keeps the flat surface.
-    var background: AnyShapeStyle = AnyShapeStyle(Theme.surface)
+    /// Override the panel fill. Nil keeps the material treatment; a
+    /// custom fill (the hero's gradient family) paints flat with just the
+    /// border, so glass and gradient surfaces never stack panel shadows.
+    var background: AnyShapeStyle? = nil
     /// Stretch the surface itself to the row height. The frame has to sit inside,
     /// before the background: applied from outside it would only grow transparent
     /// space. Only worth setting when the content can absorb the extra height.
@@ -27,11 +30,37 @@ struct Panel<Content: View>: View {
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(maxHeight: fillsHeight ? .infinity : nil, alignment: .top)
-            .background(background, in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
-                    .strokeBorder(Theme.border, lineWidth: 1)
-            )
+            .modifier(PanelSurface(background: background))
+    }
+}
+
+/// The panel material: gradient fill, border, top highlight edge and the
+/// two-layer shadow. The shadow rides on the background shape only, so
+/// panel content never casts its own.
+private struct PanelSurface: ViewModifier {
+    var background: AnyShapeStyle?
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
+        if let background {
+            content
+                .background(background, in: shape)
+                .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
+        } else {
+            content
+                .background {
+                    shape.fill(Theme.panelGradient)
+                        .shadow(color: Theme.panelShadowContact, radius: 2, y: 1)
+                        .shadow(
+                            color: Theme.panelShadowAmbient,
+                            radius: colorScheme == .dark ? 24 : 20,
+                            y: colorScheme == .dark ? 10 : 8
+                        )
+                }
+                .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
+                .overlay(shape.strokeBorder(Theme.panelHighlight, lineWidth: 1))
+        }
     }
 }
 
@@ -65,9 +94,9 @@ extension PanelHeader where Trailing == EmptyView {
 }
 
 /// Accent text link with a chevron, for jumping from a summary to its detail page.
-/// Hover underlines the word and nudges the chevron; pressing dims it — the
-/// pointer has to confirm this is clickable (Batch H; only the sidebar and
-/// table rows answered the pointer before).
+/// An S-tier text action (Batch I): 28pt tall, hover lays the row wash
+/// behind it and nudges the chevron — the pointer has to confirm this is
+/// clickable, and bare text never did.
 struct PanelLink: View {
     var title: String
     var action: () -> Void
@@ -76,27 +105,16 @@ struct PanelLink: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 3) {
+            HStack(spacing: 5) {
                 Text(title)
-                    .underline(hovered)
                 Image(systemName: "chevron.right")
                     .font(.system(size: 9, weight: .semibold))
                     .offset(x: hovered ? 1.5 : 0)
             }
-            .font(Theme.ui(12, weight: .medium))
-            .foregroundStyle(Theme.accent)
-            .contentShape(Rectangle())
             .animation(.easeOut(duration: 0.12), value: hovered)
         }
-        .buttonStyle(PanelLinkButtonStyle())
+        .buttonStyle(TextActionButtonStyle())
         .onHover { hovered = $0 }
-    }
-
-    private struct PanelLinkButtonStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .opacity(configuration.isPressed ? 0.55 : 1)
-        }
     }
 }
 
@@ -130,7 +148,7 @@ struct HoverWashButtonStyle: ButtonStyle {
                 .padding(.vertical, verticalInset)
                 .background(
                     wash,
-                    in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
                 )
                 .contentShape(Rectangle())
                 .padding(.horizontal, -horizontalInset)
@@ -141,109 +159,256 @@ struct HoverWashButtonStyle: ButtonStyle {
         }
 
         private var wash: Color {
-            if isPressed { return Theme.fill }
-            return hovered ? Theme.fill.opacity(0.6) : Color.clear
+            if isPressed { return Theme.rowPressed }
+            return hovered ? Theme.rowHover : Color.clear
         }
     }
 }
 
-/// Primary action: one solid blue pill per screen (CTA.gallery formula).
-/// 40pt tall, full pill, white Satoshi label; `compact` is the 32pt row
-/// size for trailing controls in settings rows, where a 40pt pill towered
-/// over the switches and popup buttons beside it (Batch H). Hover lifts
-/// the fill, pressing darkens it and settles the pill a fraction — the
-/// old whole-button opacity dip washed the label out with the fill.
+/// Primary action: one solid blue button per screen, sized by the
+/// L/M/S system (Batch I) — L for the page's main action, M inside
+/// panels, S inline. Gradient fill, inner edge light, soft shadow;
+/// hover lifts, pressing darkens and settles the button a fraction,
+/// releasing springs back. The old fixed 40pt pill towered over the
+/// native controls beside it.
 struct PrimaryButtonStyle: ButtonStyle {
-    var compact = false
+    var size: Theme.ButtonSize = .medium
+    /// Wider floor than the size's own, for a lone centred CTA.
+    var minWidth: CGFloat? = nil
 
     func makeBody(configuration: Configuration) -> some View {
-        PrimaryButtonBody(
+        FilledButtonBody(
             label: configuration.label,
             isPressed: configuration.isPressed,
-            compact: compact
+            kind: .primary,
+            size: size,
+            minWidth: minWidth
+        )
+    }
+}
+
+/// Secondary action: a filled control surface, not a transparent
+/// outline — the see-through pill read as unfinished next to native
+/// controls (Batch I). Same sizes as the primary, so the two sit on
+/// one line without fighting.
+struct SecondaryButtonStyle: ButtonStyle {
+    var size: Theme.ButtonSize = .medium
+    var minWidth: CGFloat? = nil
+
+    func makeBody(configuration: Configuration) -> some View {
+        FilledButtonBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            kind: .secondary,
+            size: size,
+            minWidth: minWidth
+        )
+    }
+}
+
+/// Destructive action inside a page (reset, remove): danger wash and
+/// word, never a solid red slab. Confirmation dialogs keep the system
+/// role styling; this is for the button that opens them.
+struct DestructiveButtonStyle: ButtonStyle {
+    var size: Theme.ButtonSize = .medium
+
+    func makeBody(configuration: Configuration) -> some View {
+        FilledButtonBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            kind: .destructive,
+            size: size
+        )
+    }
+}
+
+private enum FilledButtonKind {
+    case primary, secondary, destructive
+}
+
+/// Shared body for the three filled styles: one size system, one set of
+/// hover/pressed/disabled behaviours, three material recipes.
+private struct FilledButtonBody<Label: View>: View {
+    let label: Label
+    let isPressed: Bool
+    var kind: FilledButtonKind
+    var size: Theme.ButtonSize
+    var minWidth: CGFloat? = nil
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hovered = false
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: size.cornerRadius, style: .continuous)
+    }
+
+    private var hovering: Bool { hovered && isEnabled }
+    private var pressing: Bool { isPressed && isEnabled }
+
+    var body: some View {
+        label
+            .font(Theme.ui(size.fontSize, weight: size.fontWeight))
+            .foregroundStyle(textColor)
+            .padding(.horizontal, size.horizontalPadding)
+            .frame(minWidth: minWidth ?? size.minWidth, minHeight: size.height)
+            .background(fill, in: shape)
+            .overlay { stateOverlay }
+            .overlay { edgeOverlay }
+            .shadow(color: shadowColor, radius: shadowRadius, y: pressing ? 0 : 1)
+            .contentShape(shape)
+            .scaleEffect(pressing && !reduceMotion ? 0.985 : 1)
+            .opacity(isEnabled ? 1 : 0.42)
+            .animation(.easeOut(duration: 0.12), value: hovered)
+            .animation(
+                reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.9),
+                value: isPressed
+            )
+            .onHover { hovered = $0 }
+    }
+
+    private var textColor: Color {
+        switch kind {
+        case .primary: .white
+        case .secondary: .primary
+        case .destructive: Theme.pillDangerText
+        }
+    }
+
+    private var fill: AnyShapeStyle {
+        switch kind {
+        case .primary:
+            AnyShapeStyle(Theme.primaryGradient)
+        case .secondary:
+            AnyShapeStyle(
+                pressing ? Theme.controlSurfacePressed
+                    : hovering ? Theme.controlSurfaceHover
+                    : Theme.controlSurface
+            )
+        case .destructive:
+            AnyShapeStyle(Theme.danger.opacity(pressing ? 0.20 : hovering ? 0.15 : 0.10))
+        }
+    }
+
+    /// Primary state wash over the gradient; the other kinds swap their
+    /// fill colour instead.
+    @ViewBuilder
+    private var stateOverlay: some View {
+        if kind == .primary && isEnabled {
+            if isPressed {
+                shape.fill(Color.black.opacity(0.14))
+            } else if hovered {
+                shape.fill(Color.white.opacity(0.10))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var edgeOverlay: some View {
+        switch kind {
+        case .primary:
+            if isEnabled {
+                shape.strokeBorder(Theme.primaryHighlight, lineWidth: 1)
+            }
+        case .secondary:
+            shape.strokeBorder(Theme.controlBorder, lineWidth: 1)
+            if isEnabled {
+                shape.strokeBorder(Theme.controlHighlight, lineWidth: 1)
+            }
+        case .destructive:
+            shape.strokeBorder(Theme.danger.opacity(0.22), lineWidth: 1)
+        }
+    }
+
+    private var shadowColor: Color {
+        guard isEnabled else { return .clear }
+        return kind == .primary ? Theme.primaryShadow : Theme.controlShadow
+    }
+
+    private var shadowRadius: CGFloat {
+        let base: CGFloat = kind == .primary ? 3 : 2
+        return pressing ? base / 2 : base
+    }
+}
+
+/// S-tier text action: panel links, banner actions, inline edit. 28pt
+/// tall with a hover wash, so it reads as a control instead of bare
+/// coloured text (Batch I).
+struct TextActionButtonStyle: ButtonStyle {
+    var color: Color = Theme.accent
+
+    func makeBody(configuration: Configuration) -> some View {
+        TextActionBody(
+            label: configuration.label,
+            isPressed: configuration.isPressed,
+            color: color
         )
     }
 
-    private struct PrimaryButtonBody<Label: View>: View {
+    private struct TextActionBody<Label: View>: View {
         let label: Label
         let isPressed: Bool
-        var compact: Bool
+        var color: Color
         @Environment(\.isEnabled) private var isEnabled
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @State private var hovered = false
 
         var body: some View {
             label
-                .font(Theme.ui(compact ? 13 : 14, weight: .medium))
-                .foregroundStyle(.white)
-                .padding(.horizontal, compact ? 16 : 20)
-                .frame(height: compact ? Theme.controlHeight : 40)
-                .background(Theme.accentFill, in: Capsule())
-                .overlay {
-                    if isEnabled && isPressed {
-                        Capsule().fill(Color.black.opacity(0.14))
-                    } else if isEnabled && hovered {
-                        Capsule().fill(Color.white.opacity(0.10))
-                    }
-                }
-                .contentShape(Capsule())
-                .scaleEffect(isPressed && isEnabled && !reduceMotion ? 0.98 : 1)
-                .opacity(isEnabled ? 1 : 0.45)
+                .font(Theme.ui(12.5, weight: .medium))
+                .foregroundStyle(color)
+                .padding(.horizontal, 8)
+                .frame(minHeight: Theme.ButtonSize.small.height)
+                .background(
+                    isPressed && isEnabled ? Theme.rowPressed
+                        : hovered && isEnabled ? Theme.rowHover
+                        : Color.clear,
+                    in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+                )
+                .contentShape(Rectangle())
+                .scaleEffect(isPressed && isEnabled && !reduceMotion ? 0.985 : 1)
+                .opacity(isEnabled ? 1 : 0.42)
                 .animation(.easeOut(duration: 0.12), value: hovered)
-                .animation(.easeOut(duration: 0.08), value: isPressed)
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.9),
+                    value: isPressed
+                )
                 .onHover { hovered = $0 }
         }
     }
 }
 
-/// Secondary action: outline pill, same heights as the primary, so the two
-/// sit on one line without fighting. Hover fills it with the full-strength
-/// inset fill and firms the outline; pressing deepens the fill (Batch H).
-struct SecondaryButtonStyle: ButtonStyle {
-    var compact = false
+/// Coloured function tile for settings, onboarding and status rows
+/// (Batch I): white glyph on the family gradient, inner edge light,
+/// soft shadow. Data pages keep monochrome glyphs — chips mark what
+/// kind of thing a row is, and a dashboard of coloured tiles would
+/// shout over the numbers.
+struct IconChip: View {
+    var systemName: String
+    var tone: Theme.IconTone
+    var size: CGFloat = 32
+    /// Glyph point size; defaults to the 15pt-on-32 proportion. Wide
+    /// glyphs (server.rack, menubar.rectangle) pass 14, or are caught
+    /// by the wide set below at the standard size.
+    var glyphSize: CGFloat? = nil
 
-    func makeBody(configuration: Configuration) -> some View {
-        SecondaryButtonBody(
-            label: configuration.label,
-            isPressed: configuration.isPressed,
-            compact: compact
-        )
+    private var effectiveGlyphSize: CGFloat {
+        if let glyphSize { return glyphSize }
+        let wide: Set<String> = ["server.rack", "menubar.rectangle"]
+        if size == 32 && wide.contains(systemName) { return 14 }
+        return size * 15 / 32
     }
 
-    private struct SecondaryButtonBody<Label: View>: View {
-        let label: Label
-        let isPressed: Bool
-        var compact: Bool
-        @Environment(\.isEnabled) private var isEnabled
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
-        @State private var hovered = false
-
-        var body: some View {
-            label
-                .font(Theme.ui(compact ? 13 : 14, weight: .medium))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, compact ? 16 : 20)
-                .frame(height: compact ? Theme.controlHeight : 40)
-                .background(hovered || isPressed ? Theme.fill : Theme.surface, in: Capsule())
-                .overlay {
-                    if isEnabled && isPressed {
-                        Capsule().fill(Color.primary.opacity(0.06))
-                    }
-                }
-                // Stronger than the panel hairline: an outline button has to read as one.
-                .overlay(
-                    Capsule().strokeBorder(
-                        Color.primary.opacity(hovered && isEnabled ? 0.30 : 0.18),
-                        lineWidth: 1
-                    )
-                )
-                .contentShape(Capsule())
-                .scaleEffect(isPressed && isEnabled && !reduceMotion ? 0.98 : 1)
-                .opacity(isEnabled ? 1 : 0.45)
-                .animation(.easeOut(duration: 0.12), value: hovered)
-                .animation(.easeOut(duration: 0.08), value: isPressed)
-                .onHover { hovered = $0 }
-        }
+    var body: some View {
+        let radius = size * Theme.chipRadius / 32
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        Image(systemName: systemName)
+            .font(.system(size: effectiveGlyphSize, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(tone.gradient, in: shape)
+            .overlay(shape.strokeBorder(Theme.iconEdgeHighlight, lineWidth: 1))
+            .shadow(color: Theme.iconShadow, radius: 2, y: 1)
+            .accessibilityHidden(true)
     }
 }
 
@@ -269,11 +434,7 @@ struct PageHeader<Trailing: View>: View {
 extension View {
     /// The `Panel` look for views that build their own layout.
     func panelSurface() -> some View {
-        background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
-                    .strokeBorder(Theme.border, lineWidth: 1)
-            )
+        modifier(PanelSurface(background: nil))
     }
 
     /// Insets for a `PageHeader` sitting above a page's scroll view.

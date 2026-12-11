@@ -2,10 +2,12 @@ import SwiftUI
 
 struct ClientsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var filter: Filter = .all
     @State private var query = ""
     @State private var sort: SortMode = .usage
     @State private var ascending = SortMode.usage.defaultAscending
+    @FocusState private var searchFocused: Bool
     @Binding var selectedTab: ContentView.Tab
 
     enum Filter: String, CaseIterable {
@@ -83,17 +85,20 @@ struct ClientsView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 280)
+                .frame(width: 288, height: Theme.controlHeight)
 
                 Spacer(minLength: 12)
 
+                // M-tier field (Batch I): 32pt tall on the control
+                // surface, accent focus ring while editing.
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                     TextField("搜索名称或邮箱", text: $query)
                         .textFieldStyle(.plain)
                         .font(Theme.ui(12.5))
+                        .focused($searchFocused)
                         .onKeyPress(.escape) {
                             if !query.isEmpty {
                                 query = ""
@@ -106,22 +111,32 @@ struct ClientsView: View {
                             query = ""
                         } label: {
                             Image(systemName: "xmark.circle.fill")
-                                .font(.system(size: 11.5))
+                                .font(.system(size: 14))
                                 .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .help("清空搜索")
                         .accessibilityLabel("清空搜索")
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+                .padding(.leading, 11)
+                .padding(.trailing, query.isEmpty ? 11 : 2)
+                .frame(width: 232, height: Theme.controlHeight)
+                .background(Theme.controlSurface, in: RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
-                        .strokeBorder(Theme.border, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                        .strokeBorder(searchFocused ? Theme.accent.opacity(0.55) : Theme.controlBorder, lineWidth: 1)
                 )
-                .frame(width: 220)
+                .overlay {
+                    if searchFocused {
+                        RoundedRectangle(cornerRadius: Theme.fieldRadius + 2, style: .continuous)
+                            .strokeBorder(Theme.focusRing, lineWidth: 2)
+                            .padding(-3)
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: searchFocused)
             }
         }
         .padding(.horizontal, Theme.pagePadding)
@@ -378,9 +393,11 @@ private struct QuotaCell: View {
 
 struct ClientRow: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let client: Client
     @State private var copied = false
     @State private var hovered = false
+    @State private var copyHovered = false
     @FocusState private var copyFocused: Bool
 
     var body: some View {
@@ -430,14 +447,19 @@ struct ClientRow: View {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(text, forType: .string)
                     copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                         copied = false
                     }
                 } label: {
                     Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
+                        .contentTransition(.symbolEffect(.replace))
                         .frame(width: CGFloat(ClientColumnShare.copy.minimum), height: 28)
+                        .background(
+                            copyHovered ? Theme.rowHover : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        )
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -448,6 +470,9 @@ struct ClientRow: View {
                 // Focus keeps the button visible: hover alone hides it from
                 // keyboard users, whose focus ring vanished with the button.
                 .focused($copyFocused)
+                .onHover { copyHovered = $0 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
                 .opacity(hovered || copied || copyFocused ? 1 : 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)

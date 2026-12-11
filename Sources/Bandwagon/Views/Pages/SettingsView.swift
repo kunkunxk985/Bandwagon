@@ -65,6 +65,7 @@ struct SettingsView: View {
 
                 settingsSection("Bandwagon",
                         icon: "server.rack",
+                        tone: .connection,
                         isOpen: $bwhOpen,
                         configured: draft.bwhReady
                 ) {
@@ -80,6 +81,7 @@ struct SettingsView: View {
 
                 settingsSection("3X-UI",
                     icon: "person.2.fill",
+                    tone: .clients,
                     isOpen: $xuiOpen,
                     configured: draft.xuiReady
                 ) {
@@ -101,6 +103,7 @@ struct SettingsView: View {
 
                 settingsSection("高级",
                     icon: "slider.horizontal.3",
+                    tone: .advanced,
                     isOpen: $advancedOpen,
                     configured: true,
                     hideStatusPill: true
@@ -224,6 +227,7 @@ struct SettingsView: View {
     private func settingsSection<Content: View>(
         _ title: String,
         icon: String,
+        tone: Theme.IconTone,
         isOpen: Binding<Bool>,
         configured: Bool,
         hideStatusPill: Bool = false,
@@ -233,6 +237,7 @@ struct SettingsView: View {
             SettingsSectionHeader(
                 title: title,
                 icon: icon,
+                tone: tone,
                 isOpen: isOpen,
                 configured: configured,
                 hideStatusPill: hideStatusPill
@@ -254,14 +259,15 @@ struct SettingsView: View {
             .accessibilityHidden(!isOpen.wrappedValue)
         }
         .padding(20)
-        .panelSurface()
         .compositingGroup()
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+        // Material last: the clip above must not eat the panel shadow.
+        .panelSurface()
     }
 
     private var refreshCard: some View {
         HStack(spacing: 12) {
-            SettingsIcon(systemName: "arrow.triangle.2.circlepath")
+            IconChip(systemName: "arrow.triangle.2.circlepath", tone: .automation)
 
             Text("自动刷新")
                 .font(Theme.ui(14, weight: .semibold))
@@ -274,7 +280,7 @@ struct SettingsView: View {
                 }
             }
             .labelsHidden()
-            .frame(width: 132, height: Theme.controlHeight)
+            .frame(width: 148, height: Theme.controlHeight)
         }
         .padding(20)
         .panelSurface()
@@ -282,7 +288,7 @@ struct SettingsView: View {
 
     private var appearanceCard: some View {
         HStack(spacing: 12) {
-            SettingsIcon(systemName: "circle.lefthalf.filled")
+            IconChip(systemName: "circle.lefthalf.filled", tone: .appearance)
 
             Text("外观")
                 .font(Theme.ui(14, weight: .semibold))
@@ -302,7 +308,7 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 132, height: Theme.controlHeight)
+            .frame(width: 148, height: Theme.controlHeight)
         }
         .padding(20)
         .panelSurface()
@@ -322,7 +328,7 @@ struct SettingsView: View {
 
     private var menuBarCard: some View {
         HStack(spacing: 12) {
-            SettingsIcon(systemName: "menubar.rectangle")
+            IconChip(systemName: "menubar.rectangle", tone: .menuBar)
 
             Text("菜单栏")
                 .font(Theme.ui(14, weight: .semibold))
@@ -332,6 +338,7 @@ struct SettingsView: View {
             Toggle("在菜单栏显示", isOn: $showMenuBar)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .controlSize(.regular)
                 .frame(height: Theme.controlHeight)
         }
         .padding(20)
@@ -340,7 +347,7 @@ struct SettingsView: View {
 
     private var trafficResetSyncRow: some View {
         HStack(spacing: 12) {
-            SettingsIcon(systemName: "clock.arrow.2.circlepath")
+            IconChip(systemName: "clock.arrow.2.circlepath", tone: .sync)
 
             Text("流量重置与服务器同步")
                 .font(Theme.ui(14, weight: .semibold))
@@ -350,6 +357,7 @@ struct SettingsView: View {
             Toggle("流量重置与服务器同步", isOn: $draft.syncClientResetWithServer)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .controlSize(.regular)
                 .frame(height: Theme.controlHeight)
         }
     }
@@ -357,7 +365,7 @@ struct SettingsView: View {
     private var softwareUpdateCard: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                SettingsIcon(systemName: "arrow.down.circle")
+                IconChip(systemName: "arrow.down.circle", tone: .update)
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("软件更新")
@@ -376,10 +384,10 @@ struct SettingsView: View {
                         .controlSize(.small)
                 } else if case .available = updateCenter.phase {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(PrimaryButtonStyle(compact: true))
+                        .buttonStyle(PrimaryButtonStyle())
                 } else {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(SecondaryButtonStyle(compact: true))
+                        .buttonStyle(SecondaryButtonStyle())
                 }
             }
 
@@ -393,6 +401,7 @@ struct SettingsView: View {
                     Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
                         .labelsHidden()
                         .toggleStyle(.switch)
+                        .controlSize(.regular)
                         .frame(height: Theme.controlHeight)
                 }
                 Text("启动后自动检查，发现新版本直接下载安装并重启。")
@@ -488,24 +497,13 @@ struct SettingsView: View {
     }
 }
 
-/// Monochrome glyph on a neutral square, the one icon treatment on this page.
-private struct SettingsIcon: View {
-    var systemName: String
-
-    var body: some View {
-        Image(systemName: systemName)
-            .font(.system(size: 13, weight: .medium))
-            .foregroundStyle(.secondary)
-            .frame(width: 30, height: 30)
-            .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
-    }
-}
-
 /// Collapsible section header. The row answers the pointer with the
-/// shared hover/pressed wash (Batch H).
+/// shared hover/pressed wash (Batch H); the icon is a family-coloured
+/// chip (Batch I).
 private struct SettingsSectionHeader: View {
     var title: String
     var icon: String
+    var tone: Theme.IconTone
     @Binding var isOpen: Bool
     var configured: Bool
     var hideStatusPill: Bool
@@ -519,7 +517,7 @@ private struct SettingsSectionHeader: View {
             }
         } label: {
             HStack(spacing: 12) {
-                SettingsIcon(systemName: icon)
+                IconChip(systemName: icon, tone: tone)
 
                 Text(title)
                     .font(Theme.ui(14, weight: .semibold))

@@ -123,7 +123,7 @@ struct ConnectionOnboardingView: View {
                 Button("跳过") {
                     Task { await finish(skippedXUI: true) }
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .buttonStyle(SecondaryButtonStyle(size: .large))
                 .disabled(saving)
             }
 
@@ -135,13 +135,13 @@ struct ConnectionOnboardingView: View {
                         step = .xui
                     }
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle(size: .large))
                 .disabled(!draft.bwhReady || saving)
             } else {
                 Button(primaryTitle) {
                     Task { await finish(skippedXUI: false) }
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle(size: .large))
                 .disabled(saving || !canFinishXUIStep)
             }
         }

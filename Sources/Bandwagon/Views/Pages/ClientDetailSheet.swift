@@ -120,6 +120,7 @@ struct ClientDetailSheet: View {
                 }
                 Spacer()
                 Button("完成") { dismiss() }
+                    .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 20)
@@ -217,7 +218,7 @@ struct ClientDetailSheet: View {
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
-                    .frame(width: 200)
+                    .frame(width: 208, height: Theme.controlHeight)
                 }
                 HStack(alignment: .top, spacing: 16) {
                     QRCodeView(text: url)
@@ -282,7 +283,7 @@ struct ClientDetailSheet: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.small)
+                .controlSize(.regular)
                 .disabled(working)
             }
 
@@ -294,7 +295,7 @@ struct ClientDetailSheet: View {
                         resetForm(client)
                         editing = true
                     }
-                    .controlSize(.small)
+                    .buttonStyle(TextActionButtonStyle())
                     .disabled(working)
                 }
             }
@@ -307,7 +308,7 @@ struct ClientDetailSheet: View {
 
             actionRow(title: "重置流量", detail: "把已用的上传与下载清零，配额和到期日不变；已停用的客户端会被面板自动重新启用。") {
                 Button("重置…", role: .destructive) { askReset(client) }
-                    .controlSize(.small)
+                    .buttonStyle(DestructiveButtonStyle(size: .small))
                     .disabled(working)
             }
         }
@@ -345,7 +346,7 @@ struct ClientDetailSheet: View {
                     HStack(spacing: 8) {
                         TextField("配额", value: $form.quotaGB, format: .number.precision(.fractionLength(0...2)))
                             .textFieldStyle(.roundedBorder)
-                            .frame(width: 96)
+                            .frame(width: 104, height: Theme.controlHeight)
                             .disabled(form.unlimited)
                             .multilineTextAlignment(.trailing)
                         Text("GB")
@@ -353,6 +354,8 @@ struct ClientDetailSheet: View {
                             .foregroundStyle(Theme.secondaryText)
                         Toggle("不限", isOn: $form.unlimited)
                             .toggleStyle(.checkbox)
+                            .controlSize(.regular)
+                            .font(Theme.ui(12.5))
                             .padding(.leading, 6)
                     }
                 }
@@ -364,9 +367,12 @@ struct ClientDetailSheet: View {
                         DatePicker("到期日", selection: $form.expiry, displayedComponents: .date)
                             .labelsHidden()
                             .datePickerStyle(.field)
+                            .frame(height: Theme.controlHeight)
                             .disabled(form.neverExpires)
                         Toggle("永不过期", isOn: $form.neverExpires)
                             .toggleStyle(.checkbox)
+                            .controlSize(.regular)
+                            .font(Theme.ui(12.5))
                             .padding(.leading, 6)
                     }
                 }
@@ -383,7 +389,7 @@ struct ClientDetailSheet: View {
                     editing = false
                     resetForm(client)
                 }
-                .controlSize(.small)
+                .buttonStyle(SecondaryButtonStyle())
                 Button("保存…") { askSave(client) }
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(working || changes(for: client).isEmpty || (!form.unlimited && form.quotaGB <= 0))
