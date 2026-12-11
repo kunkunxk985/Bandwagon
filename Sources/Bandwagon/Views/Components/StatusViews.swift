@@ -62,14 +62,19 @@ struct StatusCard: View {
 
 /// One-line failure notice for a page that can keep showing its last good data.
 /// Used instead of `StatusCard` whenever a transient failure would otherwise blank
-/// the dashboard.
+/// the dashboard. Every banner in the app goes through this one surface —
+/// settings notices and the wizard's save failure included (Batch G) — with
+/// one border rule: a tint wash plus a tint stroke, always both. A banner
+/// with no `message` renders as a single medium line; `trailingText` carries
+/// a quiet accessory such as a keyboard shortcut.
 struct StatusBanner: View {
     var title: String
-    var message: String
+    var message: String = ""
     var icon: String
     var tint: Color
     var actionTitle: String?
     var action: (() -> Void)?
+    var trailingText: String?
 
     var body: some View {
         HStack(spacing: 11) {
@@ -80,17 +85,26 @@ struct StatusBanner: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(Theme.ui(12.5, weight: .semibold))
+                    .font(message.isEmpty ? Theme.ui(13, weight: .medium) : Theme.ui(12.5, weight: .semibold))
                     .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(message)
-                    .font(Theme.ui(11.5))
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(2)
+                    .lineLimit(message.isEmpty ? 3 : 1)
                     .fixedSize(horizontal: false, vertical: true)
+                if !message.isEmpty {
+                    Text(message)
+                        .font(Theme.ui(11.5))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
 
             Spacer(minLength: 10)
+
+            if let trailingText {
+                Text(trailingText)
+                    .font(Theme.ui(12, weight: .medium).monospacedDigit())
+                    .foregroundStyle(Theme.secondaryText)
+            }
 
             if let action, let actionTitle, !actionTitle.isEmpty {
                 Button(actionTitle, action: action)
@@ -100,6 +114,10 @@ struct StatusBanner: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
         .background(tint.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
+                .strokeBorder(tint.opacity(0.28), lineWidth: 1)
+        )
     }
 }
 
