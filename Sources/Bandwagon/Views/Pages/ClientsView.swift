@@ -70,7 +70,7 @@ struct ClientsView: View {
                         dotColor: warnCount > 0 ? ClientState.warn.swiftColor : nil,
                         title: "预警",
                         value: "\(warnCount)",
-                        valueColor: warnCount > 0 ? ClientState.warn.swiftColor : .primary
+                        valueColor: warnCount > 0 ? ClientState.warn.textColor : .primary
                     )
                     StatDivider(height: 40)
                     SummaryTile(title: "总用量", value: ByteFormat.string(totalUsed(clients)))
@@ -162,7 +162,7 @@ struct ClientsView: View {
                 title: failure.title,
                 message: failure.message,
                 icon: failure.icon,
-                tint: Theme.warning,
+                tint: Theme.pillWarningText,
                 action: { failure.resolve(goToSettings: { selectedTab = .settings }, retry: { await model.load() }) },
                 actionTitle: failure.actionTitle
             )
@@ -430,7 +430,7 @@ struct ClientRow: View {
 
                 Text(client.lastOnlineText())
                     .font(Theme.figure(ClientRowTypography.size, weight: .medium))
-                    .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.swiftColor) : AnyShapeStyle(Theme.tertiaryText))
+                    .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.textColor) : AnyShapeStyle(Theme.tertiaryText))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)

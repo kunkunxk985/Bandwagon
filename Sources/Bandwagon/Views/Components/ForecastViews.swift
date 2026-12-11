@@ -10,17 +10,46 @@ struct ForecastStrip: View {
     var forecast: TrafficForecast
     var showsTimeline = true
     /// True when the strip sits on the hero's altitude gradient: text uses
-    /// the gradient foreground, and the strip carries a stronger 10% tint
-    /// wash — the band-less version was invisible against the hero fill, so
-    /// the wash, not the hairline above it, does the separating.
+    /// the gradient foreground, and the strip carries a wash band — the
+    /// band-less version was invisible against the hero fill, so the wash,
+    /// not the hairline above it, does the separating.
     var onGradient = false
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// The band behind the strip. On the dark gradient the verdict tint
+    /// at 10% steps 3.5–5.4 L* and carries the meaning; on the light
+    /// gradient the same tint cannot separate at any opacity (safe green
+    /// sits 0.4 L* off the gradient's foot), so the light band lightens
+    /// with `altitudeHeroWash` instead (Batch F, measured). Off the
+    /// gradient, light needs 11% for the step dark gets from 7%.
+    private var wash: Color {
+        if onGradient {
+            return colorScheme == .light
+                ? Theme.altitudeHeroWash
+                : forecast.verdict.tint.opacity(0.10)
+        }
+        return forecast.verdict.tint.opacity(colorScheme == .light ? 0.11 : 0.07)
+    }
+
+    /// Verdict glyph colour. On the light gradient no verdict colour
+    /// clears even 3:1 (best is pill danger at 2.3:1 on the wash), so
+    /// the glyph takes the hero ink and the words carry the verdict;
+    /// on a panel the pill text variants clear 4.5:1 where the base
+    /// colours read 3.1–3.5:1 in light mode.
+    private var iconColor: Color {
+        if onGradient {
+            return colorScheme == .light ? Theme.altitudeHeroText : forecast.verdict.tint
+        }
+        return forecast.verdict.textTint
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 8) {
                 Image(systemName: forecast.verdict.icon)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(forecast.verdict.tint)
+                    .foregroundStyle(iconColor)
 
                 Text(forecast.headline)
                     .font(Theme.ui(12.5, weight: .medium))
@@ -34,15 +63,15 @@ struct ForecastStrip: View {
                 ForecastTimeline(forecast: forecast, onGradient: onGradient)
             }
         }
-        // The strip always carries its tinted wash and inset — on the
-        // gradient a stronger 10% wash, so it reads as a real band against
-        // the hero fill. The old band-less strip was invisible: measured on
-        // the user's screenshots the hero fill and the strip were the same
-        // colour, and the hairline above it never separated them.
+        // The strip always carries its wash band and inset, so it reads
+        // as a real band against the hero fill or the panel. The old
+        // band-less strip was invisible: measured on the user's
+        // screenshots the hero fill and the strip were the same colour,
+        // and the hairline above it never separated them.
         .padding(.horizontal, 12)
         .padding(.vertical, showsTimeline ? 11 : 9)
         .background(
-            onGradient ? forecast.verdict.tint.opacity(0.10) : forecast.verdict.tint.opacity(0.07),
+            wash,
             in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
         )
         .accessibilityElement(children: .combine)
@@ -62,6 +91,8 @@ struct ForecastTimeline: View {
     /// themselves still say "用尽", so the meaning is not colour-only.
     var onGradient = false
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private var runsOut: Bool { forecast.daysUntilExhausted < forecast.daysLeft }
     private var exhaustFraction: Double {
         guard forecast.daysLeft > 0 else { return 1 }
@@ -69,7 +100,20 @@ struct ForecastTimeline: View {
     }
     private var resetDate: Date { now.addingTimeInterval(forecast.daysLeft * 86_400) }
     private var exhaustDate: Date { now.addingTimeInterval(forecast.daysUntilExhausted * 86_400) }
-    private var lineColor: Color { forecast.verdict == .tight ? Theme.warning : Theme.accent }
+    /// Line and today-dot colour. Accent on the light hero gradient is
+    /// the gradient's own hue at the same luminance — invisible — so
+    /// the light-gradient line takes the hero ink (Batch F); the dark
+    /// gradient and the panels keep the verdict colours.
+    private var lineColor: Color {
+        if onGradient && colorScheme == .light { return Theme.altitudeHeroText }
+        return forecast.verdict == .tight ? Theme.warning : Theme.accent
+    }
+
+    /// Dashed run-out stretch and its ring: base danger reads 2.3:1 on
+    /// the light wash band, the pill variant 3.0:1.
+    private var dangerColor: Color {
+        onGradient && colorScheme == .light ? Theme.pillDangerText : Theme.danger
+    }
 
     /// Expected surplus at reset when the quota outlasts the cycle.
     private var leftoverAtReset: Int {
@@ -98,14 +142,14 @@ struct ForecastTimeline: View {
                             path.move(to: CGPoint(x: split, y: mid))
                             path.addLine(to: CGPoint(x: width - inset, y: mid))
                         }
-                        .stroke(Theme.danger, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                        .stroke(dangerColor, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
                     }
                     Circle()
                         .fill(lineColor)
                         .frame(width: dot, height: dot)
                         .position(x: inset, y: mid)
                     if runsOut {
-                        ring(Theme.danger)
+                        ring(dangerColor)
                             .position(x: split, y: mid)
                     }
                     ring(Color.secondary)
@@ -119,7 +163,7 @@ struct ForecastTimeline: View {
                 Spacer(minLength: 8)
                 if runsOut {
                     Text("约 \(DateFormats.string("M/d", exhaustDate)) 用尽 · 空档 \(TrafficForecast.dayText(forecast.daysLeft - forecast.daysUntilExhausted))")
-                        .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.danger)
+                        .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.pillDangerText)
                         .padding(.trailing, 14)
                 } else if leftoverAtReset > 0 {
                     Text("重置时约剩 \(TrafficChartData.valueLabel(leftoverAtReset))")

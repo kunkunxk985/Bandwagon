@@ -445,8 +445,9 @@ struct UICompositionRegression {
             "Both quota heroes must state whether the cycle will overrun, from the forecast rather than a dead Budget"
         )
         require(
-            forecastViews.contains("forecast.verdict.tint.opacity(0.10)"),
-            "The forecast strip on the hero gradient must carry a real tinted wash, measurably lighter than the gradient beneath it — the old band-less strip was invisible against the hero fill"
+            forecastViews.contains("forecast.verdict.tint.opacity(0.10)") &&
+            forecastViews.contains("Theme.altitudeHeroWash"),
+            "The forecast strip on the hero gradient must carry a real wash band, measurably separated from the gradient beneath it — tint wash on the dark gradient, white wash on the light one, where the tint cannot separate at any opacity (Batch F) — the old band-less strip was invisible against the hero fill"
         )
 
         // A monitoring panel that blanks itself on a transient failure is worse than
@@ -764,14 +765,14 @@ struct UICompositionRegression {
             overview.contains("Theme.altitudeHero") &&
             !overview.contains(".glassEffect(.clear") &&
             shellStatusBar.contains(".glassEffect(.regular") &&
-            shellStatusBar.contains("Theme.elevated.opacity(0.55)") &&
+            shellStatusBar.contains("Theme.statusBarUnderlay") &&
             shellStatusBar.contains(".overlay(alignment: .top)") &&
             !shellStatusBar.contains(".glassEffect(.clear") &&
             !shellStatusBar.contains("Theme.canvas") &&
             !clients.contains("glassEffect") &&
             !vps.contains("glassEffect") &&
             !trafficChart.contains("glassEffect"),
-            "Liquid Glass lives on the floating layer only: the overview hero and the shell status bar, regular variant; the status bar carries an elevated fill under the glass plus a top edge, so the glass reads in dark mode instead of vanishing into the canvas; client rows, the VPS page and charts stay flat"
+            "Liquid Glass lives on the floating layer only: the overview hero and the shell status bar, regular variant; the status bar carries the underlay token under the glass plus a top edge, so the glass reads in both modes instead of vanishing into the canvas (Batch F: the light underlay is a solid deeper grey, the white elevated fill separated by only 1.7 L*); client rows, the VPS page and charts stay flat"
         )
         require(
             !detail.contains(".background(Theme.surface)") &&

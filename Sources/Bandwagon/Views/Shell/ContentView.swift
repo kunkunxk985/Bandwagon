@@ -128,7 +128,7 @@ struct ContentView: View {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 11))
-                        .foregroundStyle(Theme.warning)
+                        .foregroundStyle(Theme.pillWarningText)
                     Text(error)
                         .font(Theme.label)
                         .foregroundStyle(Theme.secondaryText)

@@ -92,7 +92,7 @@ struct ConnectionOnboardingView: View {
             if saveFailed {
                 Label("未能保存设置，请检查 ~/Library/Application Support/Bandwagon/ 权限", systemImage: "exclamationmark.triangle.fill")
                     .font(Theme.ui(13))
-                    .foregroundStyle(Theme.warning)
+                    .foregroundStyle(Theme.pillWarningText)
             }
 
             Group {

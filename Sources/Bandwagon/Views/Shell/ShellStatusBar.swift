@@ -22,14 +22,16 @@ struct ShellStatusBar: View {
         // The bar is a floating functional surface, so it wears the same
         // Liquid Glass as the overview hero — .regular, because the status
         // text has to stay legible over whatever sits beneath it. The glass
-        // sits on an elevated fill at 55% (the hero's under-glass trick):
+        // sits on the status-bar underlay (the hero's under-glass trick):
         // without it the glass vanished into the canvas in dark mode —
         // measured on the user's screenshots the bar read #101112 against a
-        // #111214 background. A 1pt hairline on the top edge keeps the edge
-        // clean where the glass meets the content. The dot keeps its
-        // semantic colour — a status indicator is the one place colour on
-        // glass is allowed.
-        .background(Theme.elevated.opacity(0.55), in: Rectangle())
+        // #111214 background — and in light mode the white elevated fill
+        // separated by only 1.7 L*, so the underlay token carries a solid
+        // deeper grey there (Batch F). A 1pt hairline on the top edge
+        // keeps the edge clean where the glass meets the content. The dot
+        // keeps its semantic colour — a status indicator is the one place
+        // colour on glass is allowed.
+        .background(Theme.statusBarUnderlay, in: Rectangle())
         .glassEffect(.regular, in: Rectangle())
         .overlay(alignment: .top) {
             Rectangle()
@@ -58,7 +60,7 @@ struct ShellStatusBar: View {
                 model.settings.bwhReady ? "Bandwagon" : nil,
                 model.settings.xuiReady ? "3X-UI" : nil,
             ].compactMap { $0 }
-            return (Theme.success, names.count > 1 ? "所有服务正常" : "\(names.first ?? "")正常")
+            return (Theme.pillSuccessText, names.count > 1 ? "所有服务正常" : "\(names.first ?? "")正常")
         }
         return (.secondary, "尚未配置服务")
     }
