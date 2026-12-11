@@ -48,6 +48,16 @@ struct ClientDetailSheet: View {
             }
         }
         .frame(width: 540)
+        // Esc dismisses, like every macOS sheet: Done is the only visible
+        // button (changes apply immediately, nothing to cancel), so the
+        // cancel shortcut rides on a hidden button (Batch H).
+        .background {
+            Button("关闭") { dismiss() }
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .frame(width: 0, height: 0)
+                .accessibilityHidden(true)
+        }
         // No painted background here: the sheet rides on the macOS 26
         // system sheet material, so the content beneath shows through.
         // The QR code keeps its own white plate (a phone camera has to
@@ -380,7 +390,7 @@ struct ClientDetailSheet: View {
             }
         }
         .padding(14)
-        .background(Theme.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.controlRadius + 1, style: .continuous))
+        .background(Theme.fill.opacity(0.6), in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
     }
 
     // MARK: - Confirmation

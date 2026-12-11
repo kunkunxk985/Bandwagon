@@ -1,5 +1,36 @@
 import SwiftUI
 
+/// The main window's selected page, published by `ContentView` so the
+/// 显示 menu can switch pages. Menu commands are the discoverable home
+/// for ⌘1/2/3/⌘, — they used to be zero-size hidden buttons (Batch H).
+private struct SelectedTabKey: FocusedValueKey {
+    typealias Value = Binding<ContentView.Tab>
+}
+
+/// Settings' save action, published by `SettingsView` while it is on
+/// screen, so ⌘S lives in the File menu instead of a hidden button.
+/// `isEnabled` mirrors the unsaved-changes state.
+struct SettingsSaveCommand {
+    var isEnabled: Bool
+    var save: () -> Void
+}
+
+private struct SettingsSaveKey: FocusedValueKey {
+    typealias Value = SettingsSaveCommand
+}
+
+extension FocusedValues {
+    var selectedTab: Binding<ContentView.Tab>? {
+        get { self[SelectedTabKey.self] }
+        set { self[SelectedTabKey.self] = newValue }
+    }
+
+    var settingsSave: SettingsSaveCommand? {
+        get { self[SettingsSaveKey.self] }
+        set { self[SettingsSaveKey.self] = newValue }
+    }
+}
+
 @main
 struct BandwagonApp: App {
     static let mainWindowID = "main"
@@ -7,6 +38,8 @@ struct BandwagonApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(MenuBarPreference.key) private var showMenuBar = true
+    @FocusedBinding(\.selectedTab) private var selectedTab
+    @FocusedValue(\.settingsSave) private var settingsSave
 
     init() {
         AppFonts.register()
@@ -41,10 +74,22 @@ struct BandwagonApp: App {
         .windowStyle(.titleBar)
         .commands {
             CommandGroup(replacing: .newItem) {}
+            CommandGroup(after: .saveItem) {
+                Button("保存设置") { settingsSave?.save() }
+                    .keyboardShortcut("s", modifiers: .command)
+                    .disabled(settingsSave?.isEnabled != true)
+            }
             CommandGroup(after: .toolbar) {
                 Button("刷新") { Task { await model.load() } }
                     .keyboardShortcut("r", modifiers: .command)
                     .disabled(model.loading)
+            }
+            CommandMenu("显示") {
+                pageButton(.overview, shortcut: "1")
+                pageButton(.vps, shortcut: "2")
+                pageButton(.clients, shortcut: "3")
+                Divider()
+                pageButton(.settings, shortcut: ",")
             }
         }
 
@@ -56,5 +101,23 @@ struct BandwagonApp: App {
                 .environment(model)
         }
         .menuBarExtraStyle(.window)
+    }
+
+    /// One 显示-menu page item, checkmarked when it is the current page.
+    /// Disabled while the main window is not showing the shell (first-run
+    /// wizard), when no tab binding is published.
+    @ViewBuilder
+    private func pageButton(_ tab: ContentView.Tab, shortcut: KeyEquivalent) -> some View {
+        Button {
+            selectedTab = tab
+        } label: {
+            if selectedTab == tab {
+                Label(tab.title, systemImage: "checkmark")
+            } else {
+                Text(tab.title)
+            }
+        }
+        .keyboardShortcut(shortcut, modifiers: .command)
+        .disabled(selectedTab == nil)
     }
 }

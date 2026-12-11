@@ -2,7 +2,8 @@ import Foundation
 
 /// Locks two DESIGN.md interaction rules that had no test.
 ///
-/// - ⌘S saves settings (⌘R refresh is already locked by
+/// - ⌘S saves settings from the File menu (Batch H moved it out of a
+///   hidden button in SettingsView; ⌘R refresh is already locked by
 ///   UICompositionRegression).
 /// - The copy button's tap area stays at least 22pt: the copy column's
 ///   minimum width (runtime value, currently 24) and the button's frame
@@ -12,10 +13,13 @@ import Foundation
 @main
 struct InteractionRegression {
     static func main() throws {
+        let app = try source("Sources/Bandwagon/BandwagonApp.swift")
         let settingsView = try source("Sources/Bandwagon/Views/Pages/SettingsView.swift")
         require(
-            settingsView.contains("keyboardShortcut(\"s\", modifiers: .command)"),
-            "⌘S must save settings"
+            app.contains("Button(\"保存设置\")") &&
+            app.contains("keyboardShortcut(\"s\", modifiers: .command)") &&
+            settingsView.contains("SettingsSaveCommand(isEnabled: isDirty && !saving, save: performSave)"),
+            "⌘S must save settings, from the File menu, enabled only with unsaved changes"
         )
 
         require(

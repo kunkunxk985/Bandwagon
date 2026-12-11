@@ -127,8 +127,8 @@ struct OverviewView: View {
     }
 
     /// Forecast daily average for the hero's middle stats. Nil without a
-    /// forecast; the strip below states the same number in its detail line,
-    /// at a different level of the card.
+    /// forecast. This cell is the one place the daily average appears:
+    /// the forecast strip and the mini card used to repeat it (Batch H).
     private var heroDailyAverage: String? {
         guard let forecast = model.forecast else { return nil }
         return TrafficChartData.valueLabel(forecast.dailyAverageBytes)
@@ -178,15 +178,8 @@ struct OverviewView: View {
                         .frame(height: 1)
                     ForecastStrip(forecast: forecast, onGradient: true)
                 }
-                if let fetchedAt = model.overview.fetchedAt {
-                    // Ticks, so the age stays honest while the window sits open.
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(ContentView.updatedLabel(fetchedAt, now: context.date))
-                            .font(Theme.label)
-                            .foregroundStyle(Theme.secondaryText)
-                            .monospacedDigit()
-                    }
-                }
+                // No 更新于 line here: the toolbar carries it on every page,
+                // and the hero repeating it was pure duplication (Batch H).
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -262,7 +255,7 @@ struct OverviewView: View {
                 PanelLink(title: "查看全部") { selectedTab = .clients }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
+            .padding(.top, 20)
             .padding(.bottom, 12)
 
             VStack(spacing: 0) {

@@ -120,13 +120,12 @@ struct SettingsView: View {
             .frame(maxWidth: 720, alignment: .leading)
         }
         .navigationTitle("设置")
-        .background {
-            Button("保存设置", action: performSave)
-                .keyboardShortcut("s", modifiers: .command)
-                .opacity(0)
-                .frame(width: 0, height: 0)
-                .accessibilityHidden(true)
-        }
+        // ⌘S lives in the File menu now (Batch H); publish the save
+        // action and its enabled state while this page is on screen.
+        .focusedSceneValue(
+            \.settingsSave,
+            SettingsSaveCommand(isEnabled: isDirty && !saving, save: performSave)
+        )
         .onAppear { draft = model.settings }
         .onChange(of: model.settings) { _, latest in
             guard !isDirty else { return }
@@ -231,35 +230,13 @@ struct SettingsView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.9)) {
-                    isOpen.wrappedValue.toggle()
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    SettingsIcon(systemName: icon)
-
-                    Text(title)
-                        .font(Theme.ui(14, weight: .semibold))
-                        .foregroundStyle(.primary)
-
-                    Spacer()
-
-                    if !hideStatusPill {
-                        StatusPill(
-                            title: configured ? "已配置" : "未配置",
-                            tone: configured ? .success : .neutral
-                        )
-                    }
-
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(isOpen.wrappedValue ? 180 : 0))
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+            SettingsSectionHeader(
+                title: title,
+                icon: icon,
+                isOpen: isOpen,
+                configured: configured,
+                hideStatusPill: hideStatusPill
+            )
 
             VStack(alignment: .leading, spacing: 0) {
                 CardDivider()
@@ -276,7 +253,7 @@ struct SettingsView: View {
             .allowsHitTesting(isOpen.wrappedValue)
             .accessibilityHidden(!isOpen.wrappedValue)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
         .compositingGroup()
         .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
@@ -297,9 +274,9 @@ struct SettingsView: View {
                 }
             }
             .labelsHidden()
-            .frame(width: 132)
+            .frame(width: 132, height: Theme.controlHeight)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
     }
 
@@ -325,9 +302,9 @@ struct SettingsView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(width: 132)
+            .frame(width: 132, height: Theme.controlHeight)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
     }
 
@@ -355,8 +332,9 @@ struct SettingsView: View {
             Toggle("在菜单栏显示", isOn: $showMenuBar)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .frame(height: Theme.controlHeight)
         }
-        .padding(18)
+        .padding(20)
         .panelSurface()
     }
 
@@ -372,6 +350,7 @@ struct SettingsView: View {
             Toggle("流量重置与服务器同步", isOn: $draft.syncClientResetWithServer)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .frame(height: Theme.controlHeight)
         }
     }
 
@@ -397,10 +376,10 @@ struct SettingsView: View {
                         .controlSize(.small)
                 } else if case .available = updateCenter.phase {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(PrimaryButtonStyle())
+                        .buttonStyle(PrimaryButtonStyle(compact: true))
                 } else {
                     Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(SecondaryButtonStyle())
+                        .buttonStyle(SecondaryButtonStyle(compact: true))
                 }
             }
 
@@ -414,6 +393,7 @@ struct SettingsView: View {
                     Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
                         .labelsHidden()
                         .toggleStyle(.switch)
+                        .frame(height: Theme.controlHeight)
                 }
                 Text("启动后自动检查，发现新版本直接下载安装并重启。")
                     .font(Theme.ui(11))
@@ -518,5 +498,48 @@ private struct SettingsIcon: View {
             .foregroundStyle(.secondary)
             .frame(width: 30, height: 30)
             .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+    }
+}
+
+/// Collapsible section header. The row answers the pointer with the
+/// shared hover/pressed wash (Batch H).
+private struct SettingsSectionHeader: View {
+    var title: String
+    var icon: String
+    @Binding var isOpen: Bool
+    var configured: Bool
+    var hideStatusPill: Bool
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.9)) {
+                isOpen.toggle()
+            }
+        } label: {
+            HStack(spacing: 12) {
+                SettingsIcon(systemName: icon)
+
+                Text(title)
+                    .font(Theme.ui(14, weight: .semibold))
+                    .foregroundStyle(.primary)
+
+                Spacer()
+
+                if !hideStatusPill {
+                    StatusPill(
+                        title: configured ? "已配置" : "未配置",
+                        tone: configured ? .success : .neutral
+                    )
+                }
+
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(isOpen ? 180 : 0))
+            }
+        }
+        .buttonStyle(HoverWashButtonStyle(horizontalInset: 10, verticalInset: 8))
     }
 }

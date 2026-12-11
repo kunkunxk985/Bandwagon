@@ -6,9 +6,10 @@ import Foundation
 /// billing-cycle length, so it needs no assumption about when the cycle started —
 /// only the reset date, the quota, and what was actually moved recently.
 ///
-/// The daily average intentionally matches the mini card's "日均" figure: it is the
-/// same seven-day window including the partial current day. That makes the two
-/// numbers agree, at the cost of a slight optimistic bias before the day is over.
+/// The daily average is the mean over the trimmed seven-day bucket window
+/// including the partial current day, which carries a slight optimistic
+/// bias before the day is over. The hero's 日均 cell is its one display
+/// surface (Batch H removed the strip and mini-card repeats).
 struct TrafficForecast: Equatable, Sendable {
     enum Verdict: String, Sendable {
         /// Comfortably on track to finish the cycle inside the quota.
@@ -39,10 +40,6 @@ struct TrafficForecast: Equatable, Sendable {
         case .safe:
             return "按最近 7 天速度，重置前不会超额"
         }
-    }
-
-    var detail: String {
-        "日均 \(TrafficChartData.valueLabel(dailyAverageBytes))"
     }
 
     static func dayText(_ days: Double) -> String {

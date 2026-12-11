@@ -29,13 +29,6 @@ struct ForecastStrip: View {
                     .minimumScaleFactor(0.85)
 
                 Spacer(minLength: 10)
-
-                Text(forecast.detail)
-                    .font(Theme.ui(12, weight: .medium))
-                    .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .fixedSize()
             }
             if showsTimeline {
                 ForecastTimeline(forecast: forecast, onGradient: onGradient)
@@ -50,10 +43,10 @@ struct ForecastStrip: View {
         .padding(.vertical, showsTimeline ? 11 : 9)
         .background(
             onGradient ? forecast.verdict.tint.opacity(0.10) : forecast.verdict.tint.opacity(0.07),
-            in: RoundedRectangle(cornerRadius: Theme.controlRadius + 1, style: .continuous)
+            in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
         )
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(forecast.headline)，\(forecast.detail)")
+        .accessibilityLabel(forecast.headline)
     }
 }
 

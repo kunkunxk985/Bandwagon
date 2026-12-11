@@ -138,7 +138,7 @@ struct VPSView: View {
         return Panel(padding: 0) {
             PanelHeader(title: "系统概况")
                 .padding(.horizontal, 20)
-                .padding(.top, 18)
+                .padding(.top, 20)
                 .padding(.bottom, 4)
 
             ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
