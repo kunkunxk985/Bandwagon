@@ -12,9 +12,9 @@ private struct SkeletonBlock: View {
 
     var body: some View {
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(Theme.fill)
+            .fill(Theme.insetSurface)
             .frame(width: width, height: height)
-            .opacity(reduceMotion ? 1 : (dimmed ? 0.42 : 0.88))
+            .opacity(reduceMotion ? 1 : (dimmed ? 0.55 : 0.88))
             .onAppear { beginPulse() }
             .accessibilityHidden(true)
     }
@@ -34,7 +34,7 @@ struct UsageHeroSkeleton: View {
     var body: some View {
         HStack(alignment: .center, spacing: 24) {
             Circle()
-                .stroke(Theme.fill, lineWidth: 9)
+                .stroke(Theme.insetSurface, lineWidth: 9)
                 .frame(width: 112, height: 112)
                 .overlay {
                     SkeletonBlock(width: 40, height: 14, cornerRadius: 4)
@@ -83,6 +83,7 @@ struct OverviewLoadingSkeleton: View {
                 SkeletonBlock(height: 36, cornerRadius: Theme.controlRadius)
                     .padding(.top, 4)
             }
+            .padding(.bottom, 4)
 
             HStack(alignment: .top, spacing: Theme.gap) {
                 miniPanel
@@ -142,13 +143,13 @@ struct ClientsLoadingSkeleton: View {
                 }
 
                 HStack(spacing: 12) {
-                    SkeletonBlock(width: 280, height: 28, cornerRadius: Theme.controlRadius)
+                    SkeletonBlock(width: 288, height: Theme.controlHeight, cornerRadius: Theme.fieldRadius)
                     Spacer(minLength: 12)
-                    SkeletonBlock(width: 220, height: 28, cornerRadius: Theme.controlRadius)
+                    SkeletonBlock(width: 232, height: Theme.controlHeight, cornerRadius: Theme.fieldRadius)
                 }
             }
             .padding(.horizontal, Theme.pagePadding)
-            .padding(.bottom, 14)
+            .padding(.bottom, Theme.gap)
 
             Panel(padding: 0) {
                 ClientColumnLayout {
@@ -161,8 +162,8 @@ struct ClientsLoadingSkeleton: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, CGFloat(ClientColumnShare.inset))
-                .padding(.vertical, 11)
-                .background(Theme.surface)
+                .frame(height: Theme.clientTableHeaderHeight)
+                .background(Theme.panelGradientTop)
                 .overlay(alignment: .bottom) { CardDivider() }
 
                 VStack(spacing: 0) {
@@ -211,7 +212,8 @@ struct ClientsLoadingSkeleton: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, CGFloat(ClientColumnShare.inset))
-        .padding(.vertical, 11)
+        .padding(.vertical, 8)
+        .frame(minHeight: Theme.clientTableRowHeight)
     }
 }
 
@@ -222,6 +224,7 @@ struct VPSLoadingSkeleton: View {
             Panel(padding: 24) {
                 UsageHeroSkeleton()
             }
+            .padding(.bottom, 4)
             Panel(padding: 20) {
                 VStack(alignment: .leading, spacing: 14) {
                     SkeletonBlock(width: 64, height: 13, cornerRadius: 4)
@@ -282,7 +285,7 @@ struct SubscriptionLinkSkeleton: View {
             VStack(alignment: .leading, spacing: 10) {
                 SkeletonBlock(width: 160, height: 11)
                 SkeletonBlock(height: 52, cornerRadius: Theme.controlRadius)
-                SkeletonBlock(width: 72, height: 24, cornerRadius: Theme.controlRadius)
+                SkeletonBlock(width: 88, height: 28, cornerRadius: 8)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

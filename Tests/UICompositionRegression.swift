@@ -69,10 +69,10 @@ struct UICompositionRegression {
             !connectionFields.contains("使用面板 Web 登录") &&
             settings.contains("showApiKeyHint: false") &&
             settings.contains("showCredentialHint: false") &&
-            settings.contains("Text(\"自动刷新\")") &&
-            settings.contains("Text(\"外观\")") &&
-            settings.contains("Text(\"菜单栏\")") &&
-            settings.contains("Text(\"流量重置与服务器同步\")") &&
+            settings.contains("title: \"自动刷新\"") &&
+            settings.contains("title: \"外观\"") &&
+            settings.contains("title: \"菜单栏\"") &&
+            settings.contains("title: \"流量重置与服务器同步\"") &&
             settings.contains("Text(\"软件更新\")") &&
             settings.contains("检查更新") &&
             settings.contains("StatusPill(") &&
@@ -81,9 +81,11 @@ struct UICompositionRegression {
             "Settings cards keep titles, field labels, pills, and actions, without gray helper captions"
         )
         require(
-            settings.contains(".frame(maxWidth: 720, alignment: .leading)") &&
+            settings.contains(".frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)") &&
+            settings.contains(".frame(maxWidth: .infinity, alignment: .leading)") &&
+            theme.contains("static let settingsColumnWidth: CGFloat = 760") &&
             !settings.contains(".frame(maxWidth: .infinity, alignment: .center)"),
-            "Settings must sit on the page grid, leading-aligned in its 720pt column, not centred in a void"
+            "Settings must sit on the page grid, leading-aligned in its 760pt column, not centred in a void"
         )
         require(
             !overview.contains("action: {},") && !clients.contains("action: {},"),
@@ -344,7 +346,7 @@ struct UICompositionRegression {
             "The app must poll on a timer, top up on activation, expose a refresh shortcut, and start from the shell"
         )
         require(
-            settings.contains("refreshCard") &&
+            settings.contains("refreshRow") &&
             settings.contains("$draft.refreshSeconds") &&
             !settings.contains("settingsSection(\"刷新\"") &&
             !settings.contains("saveBar") &&
@@ -389,12 +391,12 @@ struct UICompositionRegression {
         let sun = settings.range(of: "systemName: \"sun.max\"")?.lowerBound ?? settings.endIndex
         let moon = settings.range(of: "systemName: \"moon\"")?.lowerBound ?? settings.endIndex
         let monitor = settings.range(of: "systemName: \"display\"")?.lowerBound ?? settings.endIndex
-        let refreshRow = settings.range(of: "refreshCard")?.lowerBound ?? settings.endIndex
-        let appearanceRow = settings.range(of: "appearanceCard")?.lowerBound ?? settings.endIndex
-        let menuRow = settings.range(of: "menuBarCard")?.lowerBound ?? settings.startIndex
+        let refreshRow = settings.range(of: "private var refreshRow")?.lowerBound ?? settings.endIndex
+        let appearanceRow = settings.range(of: "private var appearanceRow")?.lowerBound ?? settings.endIndex
+        let menuRow = settings.range(of: "private var menuBarRow")?.lowerBound ?? settings.startIndex
         require(
             refreshRow < appearanceRow && appearanceRow < menuRow &&
-            settings.contains("Text(\"外观\")") &&
+            settings.contains("title: \"外观\"") &&
             settings.contains("Picker(\"模式\"") &&
             settings.contains(".pickerStyle(.segmented)") &&
             settings.contains(".tag(AppearanceMode.light)") &&
@@ -868,11 +870,70 @@ struct UICompositionRegression {
             clients.contains("Theme.focusRing") &&
             detail.contains("DestructiveButtonStyle(size: .small)") &&
             detail.contains(".frame(width: 208, height: Theme.controlHeight)") &&
-            occurrences(of: ".controlSize(.small)", in: detail) == 2,
+            occurrences(of: ".controlSize(.small)", in: detail) == 1 &&
+            detail.contains("SecondaryButtonStyle(size: .small)"),
             "Pickers, segmented controls and the search field sit in the M control height; detail actions use the size tiers and only progress spinners stay small"
         )
 
-        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, quota bars, detail polish, and texture foundation")
+        // Batch I-2 (grouped rhythm): settings groups, one field chrome,
+        // and row heights shared by the three pages, sheet, wizard and
+        // skeletons.
+        let romanField = try source("Sources/Bandwagon/Views/Components/RomanCredentialField.swift")
+        require(
+            theme.contains("static let groupedRowHeight: CGFloat = 52") &&
+            theme.contains("static let groupedSubtitleRowHeight: CGFloat = 62") &&
+            theme.contains("static let groupedDividerLeading: CGFloat = 60") &&
+            theme.contains("static let groupedSectionSpacing: CGFloat = 22") &&
+            theme.contains("static let clientTableHeaderHeight: CGFloat = 38") &&
+            theme.contains("static let clientTableRowHeight: CGFloat = 54") &&
+            settings.contains(".panelSurface()") &&
+            settings.contains("cornerRadius: Theme.panelRadius") &&
+            settings.contains("Theme.groupedDividerLeading") &&
+            settings.contains("Theme.groupedSectionSpacing") &&
+            settings.contains(".insetSurface()") &&
+            settings.contains("cornerRadius: 0"),
+            "Settings is three inset groups on the 52/62 row rhythm with 60pt divider inset and 22pt group spacing"
+        )
+        require(
+            !connectionFields.contains(".roundedBorder") &&
+            !connectionFields.contains("minHeight: 34") &&
+            connectionFields.contains("Theme.fieldRadius") &&
+            connectionFields.contains("Theme.controlSurface") &&
+            connectionFields.contains("Theme.focusRing") &&
+            connectionFields.contains("spacing: 7") &&
+            romanField.contains("field.isBezeled = false") &&
+            romanField.contains("field.placeholderString = \"\"") &&
+            romanField.contains("RomanInputPolicy.apply(to: field)"),
+            "Connection and credential fields share the M-tier control chrome; the Roman input policy stays"
+        )
+        require(
+            onboarding.contains("Theme.onboardingColumnWidth") &&
+            theme.contains("static let onboardingColumnWidth: CGFloat = 560") &&
+            onboarding.contains("Theme.border") &&
+            detail.contains("Theme.detailSheetWidth") &&
+            theme.contains("static let detailSheetWidth: CGFloat = 560") &&
+            detail.contains(".insetSurface()") &&
+            detail.contains("Theme.groupedSubtitleRowHeight"),
+            "Wizard and detail sheet share the 560pt column; the sheet editor is an inset surface"
+        )
+        require(
+            overview.contains("Theme.overviewClientRowHeight") &&
+            overview.contains(".padding(.leading, 48)") &&
+            overview.contains("Theme.rowHover") &&
+            clients.contains("Theme.clientTableHeaderHeight") &&
+            clients.contains("Theme.clientTableRowHeight") &&
+            clients.contains("Theme.rowHover") &&
+            vps.contains(".padding(.top, 20)") &&
+            skeleton.contains("Theme.insetSurface") &&
+            skeleton.contains("dimmed ? 0.55 : 0.88") &&
+            skeleton.contains("width: 288, height: Theme.controlHeight") &&
+            skeleton.contains("width: 232, height: Theme.controlHeight") &&
+            skeleton.contains("Theme.clientTableHeaderHeight") &&
+            skeleton.contains("Theme.clientTableRowHeight"),
+            "Overview, server, clients and their skeletons share the grouped row rhythm"
+        )
+
+        print("PASS unified cards, optional actions, flat settings, error navigation, quota composition, stable chart marks, shared monitoring components, refresh cadence, overrun verdicts, stale-data banners, ring tint, reduce motion, cached formatters, automatic updates, tinted status pills, pill buttons, bundled fonts, font system, hero glass, the shell status bar, dark surface ladder, hero middle stats, quota bars, detail polish, texture foundation, and grouped rhythm")
     }
 
     private static func source(_ path: String) throws -> String {

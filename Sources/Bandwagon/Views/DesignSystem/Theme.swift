@@ -371,6 +371,28 @@ enum Theme {
         }
     }
     static let pagePadding: CGFloat = 28
+    /// Inset-grouped rhythm (Batch I-2): settings and detail rows share
+    /// one row height, text edge and divider inset, so a group reads as
+    /// one surface instead of a stack of single-row cards.
+    static let groupedRowHeight: CGFloat = 52
+    static let groupedSubtitleRowHeight: CGFloat = 62
+    static let groupedRowHorizontalPadding: CGFloat = 16
+    static let groupedDividerLeading: CGFloat = 60
+    static let groupedSectionSpacing: CGFloat = 22
+    static let groupedHeadingSpacing: CGFloat = 8
+    /// Recessed form/editor surface inside a panel or group.
+    static let insetRadius: CGFloat = 10
+    /// Settings column: wide enough for the form, anchored to the page
+    /// grid instead of floating in the middle of a wide window.
+    static let settingsColumnWidth: CGFloat = 760
+    /// Focused-task column for onboarding; centred on purpose.
+    static let onboardingColumnWidth: CGFloat = 560
+    static let detailSheetWidth: CGFloat = 560
+    /// Clients table rhythm: a quiet header over slightly tighter rows.
+    static let clientTableHeaderHeight: CGFloat = 38
+    static let clientTableRowHeight: CGFloat = 54
+    /// Overview top-client rows match the grouped row height.
+    static let overviewClientRowHeight: CGFloat = 52
     /// Approximate height of a `PageHeader` with its insets, reserved when a page
     /// centres an empty state below it.
     static let pageHeaderHeight: CGFloat = 92

@@ -125,13 +125,17 @@ struct PanelLink: View {
 struct HoverWashButtonStyle: ButtonStyle {
     var horizontalInset: CGFloat
     var verticalInset: CGFloat
+    /// Grouped rows pass 0: the wash is the full row rectangle and the
+    /// group surface clips its outer corners.
+    var cornerRadius: CGFloat = 8
 
     func makeBody(configuration: Configuration) -> some View {
         HoverWashBody(
             label: configuration.label,
             isPressed: configuration.isPressed,
             horizontalInset: horizontalInset,
-            verticalInset: verticalInset
+            verticalInset: verticalInset,
+            cornerRadius: cornerRadius
         )
     }
 
@@ -140,6 +144,7 @@ struct HoverWashButtonStyle: ButtonStyle {
         let isPressed: Bool
         var horizontalInset: CGFloat
         var verticalInset: CGFloat
+        var cornerRadius: CGFloat
         @State private var hovered = false
 
         var body: some View {
@@ -148,7 +153,7 @@ struct HoverWashButtonStyle: ButtonStyle {
                 .padding(.vertical, verticalInset)
                 .background(
                     wash,
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 )
                 .contentShape(Rectangle())
                 .padding(.horizontal, -horizontalInset)
@@ -435,6 +440,14 @@ extension View {
     /// The `Panel` look for views that build their own layout.
     func panelSurface() -> some View {
         modifier(PanelSurface(background: nil))
+    }
+
+    /// Recessed form/editor surface inside a panel or grouped section:
+    /// one fill, one radius, one hairline everywhere it appears.
+    func insetSurface() -> some View {
+        let shape = RoundedRectangle(cornerRadius: Theme.insetRadius, style: .continuous)
+        return background(Theme.insetSurface, in: shape)
+            .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
     }
 
     /// Insets for a `PageHeader` sitting above a page's scroll view.

@@ -39,88 +39,59 @@ struct SettingsView: View {
                 && (!draft.xuiBaseUrl.isEmpty || !draft.xuiUsername.isEmpty || !draft.xuiPassword.isEmpty))
     }
 
+    private var hasTopBanner: Bool {
+        model.error != nil
+            || model.credentialAccessWarning != nil
+            || saveFailed
+            || saved
+            || isDirty
+    }
+
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 0) {
                 PageHeader(title: "设置")
-                    .padding(.bottom, 6)
 
-                if let error = model.error {
-                    inlineError(error)
-                }
+                if hasTopBanner {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if let error = model.error {
+                            inlineError(error)
+                        }
 
-                if let warning = model.credentialAccessWarning {
-                    inlineError(warning)
-                }
+                        if let warning = model.credentialAccessWarning {
+                            inlineError(warning)
+                        }
 
-                if saveFailed {
-                    settingsSaveFailedBanner
-                } else if saved {
-                    settingsSavedBanner
-                } else if isDirty {
-                    unsavedChangesBanner
+                        if saveFailed {
+                            settingsSaveFailedBanner
+                        } else if saved {
+                            settingsSavedBanner
+                        } else if isDirty {
+                            unsavedChangesBanner
+                        }
+                    }
+                    .padding(.top, 18)
                 }
 
                 blockHeading("连接")
-
-                settingsSection("Bandwagon",
-                        icon: "server.rack",
-                        tone: .connection,
-                        isOpen: $bwhOpen,
-                        configured: draft.bwhReady
-                ) {
-                    ConnectionFields.bandwagon(
-                        draft: $draft,
-                        showApiKeyHint: false,
-                        inlineSave: performSave,
-                        saving: saving,
-                        saveButtonTitle: "确认并连接",
-                        inlineSaveEnabled: bandwagonInlineSaveEnabled
-                    )
-                }
-
-                settingsSection("3X-UI",
-                    icon: "person.2.fill",
-                    tone: .clients,
-                    isOpen: $xuiOpen,
-                    configured: draft.xuiReady
-                ) {
-                    ConnectionFields.xui(
-                        draft: $draft,
-                        showCredentialHint: false,
-                        inlineSave: performSave,
-                        saving: saving,
-                        saveButtonTitle: "确认并连接",
-                        inlineSaveEnabled: xuiInlineSaveEnabled
-                    )
-                }
+                    .padding(.top, hasTopBanner ? Theme.groupedSectionSpacing : 18)
+                connectionGroup
 
                 blockHeading("偏好")
+                    .padding(.top, Theme.groupedSectionSpacing)
+                preferenceGroup
 
-                refreshCard
-                appearanceCard
-                menuBarCard
-
-                settingsSection("高级",
-                    icon: "slider.horizontal.3",
-                    tone: .advanced,
-                    isOpen: $advancedOpen,
-                    configured: true,
-                    hideStatusPill: true
-                ) {
-                    trafficResetSyncRow
-                    CardDivider()
-                        .padding(.vertical, 4)
-                    softwareUpdateCard
-                }
+                advancedGroup
+                    .padding(.top, Theme.groupedSectionSpacing)
             }
-            .padding(.horizontal, Theme.pagePadding)
             .padding(.top, 4)
             .padding(.bottom, Theme.pagePadding)
-            // Leading-aligned in the same 720pt column: the old centred
-            // column floated in a void on wide windows. The left edge now
-            // sits on the page grid with the other pages.
-            .frame(maxWidth: 720, alignment: .leading)
+            // The 760pt column is anchored to the same 28pt page grid as
+            // the data pages. On a narrow window the outer padding wins,
+            // so the effective width is the detail width minus 56pt.
+            .frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Theme.pagePadding)
         }
         .navigationTitle("设置")
         // ⌘S lives in the File menu now (Batch H); publish the save
@@ -149,14 +120,104 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Grouped surfaces
+
+    private var connectionGroup: some View {
+        groupedSurface {
+            settingsSection("Bandwagon",
+                    icon: "server.rack",
+                    tone: .connection,
+                    isOpen: $bwhOpen,
+                    configured: draft.bwhReady
+            ) {
+                ConnectionFields.bandwagon(
+                    draft: $draft,
+                    showApiKeyHint: false,
+                    inlineSave: performSave,
+                    saving: saving,
+                    saveButtonTitle: "确认并连接",
+                    inlineSaveEnabled: bandwagonInlineSaveEnabled
+                )
+            }
+
+            groupedDivider
+
+            settingsSection("3X-UI",
+                icon: "person.2.fill",
+                tone: .clients,
+                isOpen: $xuiOpen,
+                configured: draft.xuiReady
+            ) {
+                ConnectionFields.xui(
+                    draft: $draft,
+                    showCredentialHint: false,
+                    inlineSave: performSave,
+                    saving: saving,
+                    saveButtonTitle: "确认并连接",
+                    inlineSaveEnabled: xuiInlineSaveEnabled
+                )
+            }
+        }
+    }
+
+    private var preferenceGroup: some View {
+        groupedSurface {
+            refreshRow
+            groupedDivider
+            appearanceRow
+            groupedDivider
+            menuBarRow
+        }
+    }
+
+    private var advancedGroup: some View {
+        groupedSurface {
+            settingsSection("高级",
+                icon: "slider.horizontal.3",
+                tone: .advanced,
+                isOpen: $advancedOpen,
+                configured: true,
+                hideStatusPill: true,
+                insetExpandedContent: false
+            ) {
+                VStack(alignment: .leading, spacing: 0) {
+                    groupedDivider
+                    trafficResetSyncRow
+                    groupedDivider
+                    softwareUpdateRow
+                    groupedDivider
+                    autoUpdateRow
+                }
+            }
+        }
+    }
+
+    private func groupedSurface<Content: View>(
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content()
+        }
+        .compositingGroup()
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
+        // Material last: the clip above must not eat the panel shadow.
+        .panelSurface()
+    }
+
+    private var groupedDivider: some View {
+        CardDivider()
+            .padding(.leading, Theme.groupedDividerLeading)
+    }
+
     private func blockHeading(_ title: String) -> some View {
         Text(title)
             .font(Theme.ui(12, weight: .semibold))
             .foregroundStyle(Theme.secondaryText)
             .textCase(.none)
-            .padding(.top, 6)
-            .padding(.leading, 2)
+            .padding(.bottom, Theme.groupedHeadingSpacing)
     }
+
+    // MARK: - Banners
 
     private var unsavedChangesBanner: some View {
         HStack(spacing: 10) {
@@ -169,7 +230,8 @@ struct SettingsView: View {
                 .font(Theme.ui(12, weight: .medium).monospacedDigit())
                 .foregroundStyle(Theme.secondaryText)
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
         .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
@@ -186,7 +248,8 @@ struct SettingsView: View {
                 .font(Theme.ui(13, weight: .medium))
             Spacer(minLength: 8)
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
         .background(Theme.warning.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
@@ -199,7 +262,8 @@ struct SettingsView: View {
                 .font(Theme.ui(13, weight: .medium))
             Spacer(minLength: 8)
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
         .background(Theme.success.opacity(0.08), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
     }
@@ -224,6 +288,8 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Disclosure sections
+
     private func settingsSection<Content: View>(
         _ title: String,
         icon: String,
@@ -231,6 +297,7 @@ struct SettingsView: View {
         isOpen: Binding<Bool>,
         configured: Bool,
         hideStatusPill: Bool = false,
+        insetExpandedContent: Bool = true,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -244,13 +311,17 @@ struct SettingsView: View {
             )
 
             VStack(alignment: .leading, spacing: 0) {
-                CardDivider()
-                    .padding(.top, 16)
-
-                VStack(alignment: .leading, spacing: 14) {
+                if insetExpandedContent {
+                    content()
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .insetSurface()
+                        .padding(.horizontal, 12)
+                        .padding(.top, 12)
+                        .padding(.bottom, 12)
+                } else {
                     content()
                 }
-                .padding(.top, 16)
             }
             .frame(maxHeight: isOpen.wrappedValue ? .infinity : 0, alignment: .top)
             .clipped()
@@ -258,22 +329,16 @@ struct SettingsView: View {
             .allowsHitTesting(isOpen.wrappedValue)
             .accessibilityHidden(!isOpen.wrappedValue)
         }
-        .padding(20)
-        .compositingGroup()
-        .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
-        // Material last: the clip above must not eat the panel shadow.
-        .panelSurface()
     }
 
-    private var refreshCard: some View {
-        HStack(spacing: 12) {
-            IconChip(systemName: "arrow.triangle.2.circlepath", tone: .automation)
+    // MARK: - Preference rows
 
-            Text("自动刷新")
-                .font(Theme.ui(14, weight: .semibold))
-
-            Spacer(minLength: 12)
-
+    private var refreshRow: some View {
+        settingsRow(
+            title: "自动刷新",
+            icon: "arrow.triangle.2.circlepath",
+            tone: .automation
+        ) {
             Picker("自动刷新", selection: $draft.refreshSeconds) {
                 ForEach(AppSettings.refreshChoices, id: \.self) { seconds in
                     Text(refreshLabel(seconds)).tag(seconds)
@@ -282,19 +347,14 @@ struct SettingsView: View {
             .labelsHidden()
             .frame(width: 148, height: Theme.controlHeight)
         }
-        .padding(20)
-        .panelSurface()
     }
 
-    private var appearanceCard: some View {
-        HStack(spacing: 12) {
-            IconChip(systemName: "circle.lefthalf.filled", tone: .appearance)
-
-            Text("外观")
-                .font(Theme.ui(14, weight: .semibold))
-
-            Spacer(minLength: 12)
-
+    private var appearanceRow: some View {
+        settingsRow(
+            title: "外观",
+            icon: "circle.lefthalf.filled",
+            tone: .appearance
+        ) {
             Picker("模式", selection: appearanceSelection) {
                 Image(systemName: "sun.max")
                     .accessibilityLabel("浅色")
@@ -310,8 +370,6 @@ struct SettingsView: View {
             .labelsHidden()
             .frame(width: 148, height: Theme.controlHeight)
         }
-        .padding(20)
-        .panelSurface()
     }
 
     /// The segmented control writes through to the live settings so the window
@@ -326,95 +384,134 @@ struct SettingsView: View {
         )
     }
 
-    private var menuBarCard: some View {
-        HStack(spacing: 12) {
-            IconChip(systemName: "menubar.rectangle", tone: .menuBar)
-
-            Text("菜单栏")
-                .font(Theme.ui(14, weight: .semibold))
-
-            Spacer(minLength: 12)
-
-            Toggle("在菜单栏显示", isOn: $showMenuBar)
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.regular)
-                .frame(height: Theme.controlHeight)
-        }
-        .padding(20)
-        .panelSurface()
+    private var menuBarRow: some View {
+        toggleRow(
+            title: "菜单栏",
+            icon: "menubar.rectangle",
+            tone: .menuBar,
+            accessibilityTitle: "在菜单栏显示",
+            isOn: $showMenuBar
+        )
     }
 
     private var trafficResetSyncRow: some View {
-        HStack(spacing: 12) {
-            IconChip(systemName: "clock.arrow.2.circlepath", tone: .sync)
+        toggleRow(
+            title: "流量重置与服务器同步",
+            icon: "clock.arrow.2.circlepath",
+            tone: .sync,
+            accessibilityTitle: "流量重置与服务器同步",
+            isOn: $draft.syncClientResetWithServer
+        )
+    }
 
-            Text("流量重置与服务器同步")
-                .font(Theme.ui(14, weight: .semibold))
+    private var softwareUpdateRow: some View {
+        HStack(spacing: 12) {
+            IconChip(systemName: "arrow.down.circle", tone: .update)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("软件更新")
+                    .font(Theme.ui(14, weight: .medium))
+                if let updateSubtitle {
+                    Text(updateSubtitle)
+                        .font(Theme.ui(12))
+                        .foregroundStyle(updateSubtitleColor)
+                        .lineLimit(2)
+                }
+            }
 
             Spacer(minLength: 12)
 
-            Toggle("流量重置与服务器同步", isOn: $draft.syncClientResetWithServer)
+            if updateCenter.isBusy {
+                ProgressView()
+                    .controlSize(.small)
+                    .frame(width: Theme.ButtonSize.medium.minWidth, height: Theme.controlHeight)
+            } else if case .available = updateCenter.phase {
+                Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
+                    .buttonStyle(PrimaryButtonStyle())
+            } else {
+                Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+        .padding(.horizontal, Theme.groupedRowHorizontalPadding)
+        .frame(
+            minHeight: updateSubtitle == nil
+                ? Theme.groupedRowHeight
+                : Theme.groupedSubtitleRowHeight
+        )
+    }
+
+    private var autoUpdateRow: some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("自动检查并安装更新")
+                    .font(Theme.ui(14, weight: .medium))
+                Text("启动后自动检查，发现新版本直接下载安装并重启。")
+                    .font(Theme.ui(12))
+                    .foregroundStyle(Theme.secondaryText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 12)
+
+            Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.regular)
                 .frame(height: Theme.controlHeight)
         }
+        .padding(.leading, Theme.groupedDividerLeading)
+        .padding(.trailing, Theme.groupedRowHorizontalPadding)
+        .frame(minHeight: Theme.groupedSubtitleRowHeight)
+        .contentShape(Rectangle())
+        .onTapGesture { draft.autoUpdate.toggle() }
     }
 
-    private var softwareUpdateCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                IconChip(systemName: "arrow.down.circle", tone: .update)
+    private func settingsRow<Trailing: View>(
+        title: String,
+        icon: String,
+        tone: Theme.IconTone,
+        @ViewBuilder trailing: () -> Trailing
+    ) -> some View {
+        HStack(spacing: 12) {
+            IconChip(systemName: icon, tone: tone)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("软件更新")
-                        .font(Theme.ui(14, weight: .semibold))
-                    if let updateStatusText {
-                        Text(updateStatusText)
-                            .font(Theme.ui(12))
-                            .foregroundStyle(updateStatusColor)
-                    }
-                }
+            Text(title)
+                .font(Theme.ui(14, weight: .medium))
 
-                Spacer(minLength: 12)
+            Spacer(minLength: 12)
 
-                if updateCenter.isBusy {
-                    ProgressView()
-                        .controlSize(.small)
-                } else if case .available = updateCenter.phase {
-                    Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(PrimaryButtonStyle())
-                } else {
-                    Button(updatePrimaryTitle, action: { updateCenter.checkOrInstall() })
-                        .buttonStyle(SecondaryButtonStyle())
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 12) {
-                    Text("自动检查并安装更新")
-                        .font(Theme.ui(12))
-
-                    Spacer(minLength: 12)
-
-                    Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
-                        .labelsHidden()
-                        .toggleStyle(.switch)
-                        .controlSize(.regular)
-                        .frame(height: Theme.controlHeight)
-                }
-                Text("启动后自动检查，发现新版本直接下载安装并重启。")
-                    .font(Theme.ui(11))
-                    .foregroundStyle(Theme.secondaryText)
-            }
-
-            if let version = foundUpdateVersion {
-                Text("新版本 \(version)")
-                    .font(Theme.ui(12, weight: .medium))
-            }
-
+            trailing()
         }
+        .padding(.horizontal, Theme.groupedRowHorizontalPadding)
+        .frame(minHeight: Theme.groupedRowHeight)
+    }
+
+    private func toggleRow(
+        title: String,
+        icon: String,
+        tone: Theme.IconTone,
+        accessibilityTitle: String,
+        isOn: Binding<Bool>
+    ) -> some View {
+        HStack(spacing: 12) {
+            IconChip(systemName: icon, tone: tone)
+
+            Text(title)
+                .font(Theme.ui(14, weight: .medium))
+
+            Spacer(minLength: 12)
+
+            Toggle(accessibilityTitle, isOn: isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.regular)
+                .frame(height: Theme.controlHeight)
+        }
+        .padding(.horizontal, Theme.groupedRowHorizontalPadding)
+        .frame(minHeight: Theme.groupedRowHeight)
+        .contentShape(Rectangle())
+        .onTapGesture { isOn.wrappedValue.toggle() }
     }
 
     /// The newest version found, shown while it waits to install and while
@@ -458,7 +555,17 @@ struct SettingsView: View {
         }
     }
 
-    private var updateStatusColor: Color {
+    private var updateSubtitle: String? {
+        if let version = foundUpdateVersion {
+            return "新版本 \(version)"
+        }
+        return updateStatusText
+    }
+
+    private var updateSubtitleColor: Color {
+        if foundUpdateVersion != nil {
+            return Theme.accent
+        }
         switch updateCenter.phase {
         case .upToDate:
             return Theme.success
@@ -467,7 +574,7 @@ struct SettingsView: View {
         case .failed:
             return Theme.warning
         default:
-            return .secondary
+            return Theme.secondaryText
         }
     }
 
@@ -492,14 +599,14 @@ struct SettingsView: View {
                 .lineLimit(3)
             Spacer()
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
         .background(Theme.warning.opacity(0.09), in: RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
     }
 }
 
-/// Collapsible section header. The row answers the pointer with the
-/// shared hover/pressed wash (Batch H); the icon is a family-coloured
-/// chip (Batch I).
+/// Collapsible grouped row. The whole 52pt row answers the pointer with
+/// the shared hover/pressed wash; the icon is a family-coloured chip.
 private struct SettingsSectionHeader: View {
     var title: String
     var icon: String
@@ -512,7 +619,11 @@ private struct SettingsSectionHeader: View {
 
     var body: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .interactiveSpring(response: 0.24, dampingFraction: 0.9)) {
+            withAnimation(
+                reduceMotion
+                    ? nil
+                    : .interactiveSpring(response: 0.32, dampingFraction: 0.92)
+            ) {
                 isOpen.toggle()
             }
         } label: {
@@ -520,10 +631,10 @@ private struct SettingsSectionHeader: View {
                 IconChip(systemName: icon, tone: tone)
 
                 Text(title)
-                    .font(Theme.ui(14, weight: .semibold))
+                    .font(Theme.ui(14, weight: .medium))
                     .foregroundStyle(.primary)
 
-                Spacer()
+                Spacer(minLength: 12)
 
                 if !hideStatusPill {
                     StatusPill(
@@ -533,11 +644,24 @@ private struct SettingsSectionHeader: View {
                 }
 
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
                     .rotationEffect(.degrees(isOpen ? 180 : 0))
+                    .animation(
+                        reduceMotion ? nil : .easeInOut(duration: 0.2),
+                        value: isOpen
+                    )
             }
+            .padding(.horizontal, Theme.groupedRowHorizontalPadding)
+            .frame(minHeight: Theme.groupedRowHeight)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(HoverWashButtonStyle(horizontalInset: 10, verticalInset: 8))
+        .buttonStyle(
+            HoverWashButtonStyle(
+                horizontalInset: 0,
+                verticalInset: 0,
+                cornerRadius: 0
+            )
+        )
     }
 }
