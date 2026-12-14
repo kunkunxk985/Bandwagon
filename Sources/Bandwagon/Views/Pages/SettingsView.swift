@@ -112,10 +112,6 @@ struct SettingsView: View {
             guard newValue != model.settings.refreshSeconds else { return }
             performSave()
         }
-        .onChange(of: draft.syncClientResetWithServer) { _, newValue in
-            guard newValue != model.settings.syncClientResetWithServer else { return }
-            performSave()
-        }
         .onChange(of: draft.autoUpdate) { _, newValue in
             guard newValue != model.settings.autoUpdate else { return }
             performSave()
@@ -184,8 +180,6 @@ struct SettingsView: View {
                 insetExpandedContent: false
             ) {
                 VStack(alignment: .leading, spacing: 0) {
-                    groupedDivider
-                    trafficResetSyncRow
                     groupedDivider
                     softwareUpdateRow
                     groupedDivider
@@ -386,16 +380,6 @@ struct SettingsView: View {
             tone: .menuBar,
             accessibilityTitle: "在菜单栏显示",
             isOn: $showMenuBar
-        )
-    }
-
-    private var trafficResetSyncRow: some View {
-        toggleRow(
-            title: "流量重置与服务器同步",
-            icon: "clock.arrow.2.circlepath",
-            tone: .sync,
-            accessibilityTitle: "流量重置与服务器同步",
-            isOn: $draft.syncClientResetWithServer
         )
     }
 

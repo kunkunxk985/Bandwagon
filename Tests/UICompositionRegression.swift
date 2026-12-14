@@ -72,7 +72,6 @@ struct UICompositionRegression {
             settings.contains("title: \"自动刷新\"") &&
             settings.contains("title: \"外观\"") &&
             settings.contains("title: \"菜单栏\"") &&
-            settings.contains("title: \"流量重置与服务器同步\"") &&
             settings.contains("Text(\"软件更新\")") &&
             settings.contains("检查更新") &&
             settings.contains("StatusPill(") &&
@@ -353,9 +352,7 @@ struct UICompositionRegression {
             settings.contains("确认并连接") &&
             !settings.contains("保存并刷新") &&
             !settings.contains("openConfigFolderRow") &&
-            settings.contains("trafficResetSyncRow") &&
-            settings.contains("onChange(of: draft.refreshSeconds)") &&
-            settings.contains("onChange(of: draft.syncClientResetWithServer)"),
+            settings.contains("onChange(of: draft.refreshSeconds)"),
             "Refresh and advanced prefs must persist without the global save bar; connections use inline 确认并连接"
         )
         require(
@@ -408,7 +405,7 @@ struct UICompositionRegression {
             settingsStore.contains("var appearance = AppearanceMode.system") &&
             settingsStore.contains("object[\"APPEARANCE\"] = settings.appearance.rawValue") &&
             settingsStore.contains("object[\"APPEARANCE\"] = mode.rawValue") &&
-            settingsStore.contains("static let retiredKeys = [\"REFRESH_INTERVAL\", \"THEME\"]") &&
+            settingsStore.contains("\"REFRESH_INTERVAL\", \"THEME\"") && settingsStore.contains("\"SYNC_CLIENT_RESET_WITH_SERVER\"") &&
             !settingsStore.contains("object[\"THEME\"]") &&
             appearanceModel.contains("func setAppearance(_ mode: AppearanceMode)") &&
             appRoot.contains("SystemAppearance.shared.generation") &&
@@ -646,14 +643,12 @@ struct UICompositionRegression {
         require(
             !clients.contains("serverResetSyncBar") &&
             !clients.contains("流量重置与服务器同步") &&
-            !clients.contains("在设置中管理") &&
-            !clients.contains("setSyncClientResetWithServer") &&
-            settings.contains("$draft.syncClientResetWithServer") &&
-            settings.contains("trafficResetSyncRow") &&
-            xuiClient.contains("func resetAllClientsTraffic(") &&
-            xuiClient.contains("func normalizeBuiltInTrafficResetToNever(") &&
-            appModel.contains("func coordinateServerResetSync()"),
-            "Traffic reset sync is configured only in Settings; Clients shows no sync UI"
+            !settings.contains("流量重置与服务器同步") &&
+            !settings.contains("syncClientResetWithServer") &&
+            !xuiClient.contains("func resetAllClientsTraffic(") &&
+            !xuiClient.contains("func normalizeBuiltInTrafficResetToNever(") &&
+            !appModel.contains("func coordinateServerResetSync()"),
+            "Server-synced client traffic reset is removed entirely; no sync UI or logic remains"
         )
         require(
             appRoot.contains("AppUpdateCenter.shared.startAutomaticUpdates(enabled: model.settings.autoUpdate)") &&
@@ -858,7 +853,6 @@ struct UICompositionRegression {
             settings.contains("tone: .automation") &&
             settings.contains("tone: .appearance") &&
             settings.contains("tone: .menuBar") &&
-            settings.contains("tone: .sync") &&
             settings.contains("tone: .update") &&
             !settings.contains("SettingsIcon"),
             "Settings rows carry family-coloured icon chips; the grey SettingsIcon tile is gone"

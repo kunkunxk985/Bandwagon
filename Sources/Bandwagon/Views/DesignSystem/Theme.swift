@@ -186,7 +186,7 @@ enum Theme {
     /// against the dark panel under 3:1 (measured). Depth comes from the
     /// gradient's darkened foot, highlight and shadow instead.
     enum IconTone {
-        case connection, clients, automation, appearance, menuBar, advanced, sync, update
+        case connection, clients, automation, appearance, menuBar, advanced, update
 
         var baseHex: UInt32 {
             switch self {
@@ -196,7 +196,6 @@ enum Theme {
             case .appearance: 0x7162AD
             case .menuBar: 0x24779B
             case .advanced: 0xB45F06
-            case .sync: 0x0E7C86
             case .update: 0x157A46
             }
         }

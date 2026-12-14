@@ -38,20 +38,10 @@ struct AppSettings: Equatable, Sendable {
     var xuiPassword = ""
     var xuiTwoFactor = ""
 
-    /// Automatically zeroes all 3X-UI clients' traffic at the exact Bandwagon
-    /// server traffic reset timestamp (`bwh.resetAt`) and keeps 3X-UI built-in
-    /// traffic reset set to "never".
-    var syncClientResetWithServer = true
     /// Automatically checks GitHub for a newer release after launch (and
     /// every few hours while running) and installs it in place when one is
     /// found, restarting the app into the new version.
     var autoUpdate = true
-    /// Current cycle's Bandwagon `resetAt` (epoch seconds) awaiting automatic reset.
-    var pendingServerResetAt = 0
-    /// Last `resetAt` (epoch seconds) for which all 3X-UI clients were automatically reset.
-    var lastExecutedServerResetAt = 0
-    /// Epoch seconds when 3X-UI clients' built-in reset policy was last verified as "never".
-    var normalizedXuiResetPolicyAt = 0
 
     static let defaultRefreshSeconds = 300
     /// 0 means "only refresh when I ask". Anything above re-reads the panel on a timer.
@@ -81,7 +71,12 @@ enum SettingsStore {
 
     /// Keys the old web build wrote and nothing reads any more. Merging writes
     /// keep every existing key, so without this they would ride along forever.
-    static let retiredKeys = ["REFRESH_INTERVAL", "THEME"]
+    static let retiredKeys = [
+        "REFRESH_INTERVAL", "THEME",
+        // Server-synced client traffic reset, removed 2026-12-14.
+        "SYNC_CLIENT_RESET_WITH_SERVER", "PENDING_SERVER_RESET_AT",
+        "LAST_EXECUTED_SERVER_RESET_AT", "NORMALIZED_XUI_RESET_POLICY_AT",
+    ]
 
     private static let backupDefaultsKey = "BandwagonNonSecretSettingsBackup"
 
@@ -140,20 +135,8 @@ enum SettingsStore {
             settings.refreshSeconds = max(0, JSONValue.int(stored))
         }
         settings.appearance = AppearanceMode.stored(JSONValue.string(object["APPEARANCE"]))
-        if let storedSync = object["SYNC_CLIENT_RESET_WITH_SERVER"] {
-            settings.syncClientResetWithServer = JSONValue.bool(storedSync, default: true)
-        }
         if let storedAutoUpdate = object["AUTO_UPDATE"] {
             settings.autoUpdate = JSONValue.bool(storedAutoUpdate, default: true)
-        }
-        if let storedPending = object["PENDING_SERVER_RESET_AT"] {
-            settings.pendingServerResetAt = max(0, JSONValue.int(storedPending))
-        }
-        if let storedExecuted = object["LAST_EXECUTED_SERVER_RESET_AT"] {
-            settings.lastExecutedServerResetAt = max(0, JSONValue.int(storedExecuted))
-        }
-        if let storedNormalized = object["NORMALIZED_XUI_RESET_POLICY_AT"] {
-            settings.normalizedXuiResetPolicyAt = max(0, JSONValue.int(storedNormalized))
         }
 
         var credentialAccessWarning: String?
@@ -265,11 +248,7 @@ enum SettingsStore {
         object["XUI_PASSWORD"] = settings.xuiPassword
         object["REFRESH_SECONDS"] = settings.refreshSeconds
         object["APPEARANCE"] = settings.appearance.rawValue
-        object["SYNC_CLIENT_RESET_WITH_SERVER"] = settings.syncClientResetWithServer
         object["AUTO_UPDATE"] = settings.autoUpdate
-        object["PENDING_SERVER_RESET_AT"] = settings.pendingServerResetAt
-        object["LAST_EXECUTED_SERVER_RESET_AT"] = settings.lastExecutedServerResetAt
-        object["NORMALIZED_XUI_RESET_POLICY_AT"] = settings.normalizedXuiResetPolicyAt
         if !settings.xuiTwoFactor.isEmpty {
             object["XUI_TWO_FACTOR"] = settings.xuiTwoFactor
         } else {
