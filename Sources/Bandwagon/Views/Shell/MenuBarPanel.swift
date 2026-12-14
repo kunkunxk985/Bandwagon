@@ -69,13 +69,16 @@ struct MenuBarPanel: View {
             separator
 
             VStack(spacing: 0) {
-                PanelMenuRow(title: "打开 Bandwagon…") { openMain() }
-                PanelMenuRow(title: "退出 Bandwagon") { NSApp.terminate(nil) }
+                PanelMenuRow(title: "打开 Bandwagon…", shortcut: "⌘O") { openMain() }
+                    .keyboardShortcut("o", modifiers: .command)
+                PanelMenuRow(title: "退出 Bandwagon", shortcut: "⌘Q") { NSApp.terminate(nil) }
+                    .keyboardShortcut("q", modifiers: .command)
             }
             .padding(.horizontal, 5)
             .padding(.vertical, 5)
         }
-        .frame(width: 300)
+        .frame(width: 312)
+        .task { await refreshIfStale() }
     }
 
     private var separator: some View {
@@ -114,7 +117,8 @@ struct MenuBarPanel: View {
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             .disabled(model.loading)
-            .help("刷新")
+            .keyboardShortcut("r", modifiers: .command)
+            .help("刷新 (⌘R)")
             .accessibilityLabel("刷新")
         }
     }
@@ -129,14 +133,16 @@ struct MenuBarPanel: View {
                         progress: progress,
                         label: ByteFormat.percent(bwh.usedPercent),
                         tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict),
-                        size: 58,
-                        lineWidth: 6,
-                        labelSize: 13
+                        size: 62,
+                        lineWidth: 7,
+                        labelSize: 14
                     )
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(ByteFormat.string(bwh.usedBytes))
-                            .font(Theme.number(20))
-                        Text("套餐 \(ByteFormat.string(bwh.quotaBytes)) · \(ByteFormat.daysLeft(resetAt: bwh.resetAt))后重置")
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("本期已用")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(Theme.tertiaryText)
+                        HeroFigureText(value: ByteFormat.string(bwh.usedBytes), size: 24)
+                        Text(quotaDetail(bwh))
                             .font(.system(size: 11.5))
                             .foregroundStyle(Theme.secondaryText)
                             .monospacedDigit()
@@ -151,7 +157,11 @@ struct MenuBarPanel: View {
                         Text(forecast.headline)
                             .font(.system(size: 12))
                             .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
                     }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
                 }
                 if let error = bwh.error {
                     errorLine(error)
@@ -171,6 +181,23 @@ struct MenuBarPanel: View {
                     .foregroundStyle(Theme.secondaryText)
             }
         }
+    }
+
+    /// Remaining first (the number that decides worry), then today's use
+    /// when the history has it, then the reset countdown. One quiet line.
+    private func quotaDetail(_ bwh: BWHOverview) -> String {
+        var parts: [String] = []
+        if let used = bwh.usedBytes, let quota = bwh.quotaBytes, quota > 0 {
+            parts.append("剩余 \(ByteFormat.string(max(0, quota - used)))")
+        } else {
+            parts.append("套餐 \(ByteFormat.string(bwh.quotaBytes))")
+        }
+        if let history = model.overview.bwhHistory,
+           let today = TrafficChartData.todayTotal(from: history) {
+            parts.append("今日 \(ByteFormat.string(today))")
+        }
+        parts.append("\(ByteFormat.daysLeft(resetAt: bwh.resetAt))后重置")
+        return parts.joined(separator: " · ")
     }
 
     /// The online count as one row, then only the clients that need a look —
@@ -233,6 +260,15 @@ struct MenuBarPanel: View {
         }
     }
 
+    /// Opening the panel is a question about now, so data older than a
+    /// minute refreshes itself instead of waiting for the button. The
+    /// model's load() de-duplicates, so a poll already in flight is shared.
+    private func refreshIfStale() async {
+        guard !model.loading else { return }
+        let age = model.overview.fetchedAt.map { Date().timeIntervalSince1970 - $0 }
+        if age == nil || age! > 60 { await model.load() }
+    }
+
     private func openMain() {
         openWindow(id: BandwagonApp.mainWindowID)
         NSApp.activate()
@@ -265,6 +301,9 @@ private struct PanelItemRow: View {
                     .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
@@ -273,26 +312,36 @@ private struct PanelItemRow: View {
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
     }
 }
 
 /// A plain text row at the foot of the panel, like "Wi-Fi 设置…".
 private struct PanelMenuRow: View {
     let title: String
+    var shortcut: String? = nil
     let action: () -> Void
     @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 13))
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(hovered ? Color.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
-                .contentShape(Rectangle())
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 13))
+                Spacer(minLength: 8)
+                if let shortcut {
+                    Text(shortcut)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(hovered ? Color.primary.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
     }
 }
