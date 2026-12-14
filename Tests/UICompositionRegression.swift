@@ -286,8 +286,8 @@ struct UICompositionRegression {
             miniTraffic.contains("legend(\"上传\"") &&
             miniTraffic.contains("VStack(alignment: .leading, spacing: 9)") &&
             miniTraffic.contains("dashed: true") &&
-            !miniTraffic.contains("RoundedRectangle(cornerRadius: 2"),
-            "Mini traffic legends must stay on a separate row at the minimum window size, and use the trend chart's line samples — not squares — so the dashed upload encoding survives"
+            miniTraffic.contains("RoundedRectangle(cornerRadius: 2.5"),
+            "Mini traffic legends must stay on a separate row at the minimum window size, and use bar swatches in the chart's own language (Batch J); the upload swatch stays hollow so its dashed identity survives"
         )
         require(
             miniTraffic.contains("yScale") &&
@@ -296,8 +296,8 @@ struct UICompositionRegression {
             "The mini chart carries a readable Y scale (max, half, zero) so bar heights mean something"
         )
         require(
-            miniTraffic.contains("highlighted ? 0.7 : 1"),
-            "The partial today bars stay visibly the series colour; the old 0.45 read as a rendering fault"
+            miniTraffic.contains("highlighted ? 1.5 : 0"),
+            "The partial today bars keep full series colour with a ring (Batch J); dimming read as a rendering fault"
         )
         require(
             miniTraffic.contains("sampleCache.buckets(for: points, range: .week)") &&

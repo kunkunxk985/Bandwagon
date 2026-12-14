@@ -264,11 +264,18 @@ struct OverviewView: View {
                         CardDivider()
                             .padding(.leading, 48)
                     }
-                    TopClientRow(rank: index + 1, client: client)
+                    TopClientRow(rank: index + 1, client: client, share: share(of: client, in: clients))
                 }
             }
             .padding(.bottom, 8)
         }
+    }
+
+    /// A client's usage against the top client, for the row's relative bar.
+    private func share(of client: Client, in clients: [Client]) -> Double {
+        let peak = clients.compactMap(\.used).max() ?? 0
+        guard peak > 0, let used = client.used else { return 0 }
+        return min(1, Double(used) / Double(peak))
     }
 
     // MARK: - 服务器概况
@@ -337,6 +344,10 @@ private struct TopClientRow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let rank: Int
     let client: Client
+    /// Usage relative to the top client (0...1), drawn as a quiet bar
+    /// under the figure so 27 GB and 5 GB differ at a glance, not only
+    /// in digits (Batch J).
+    var share: Double = 0
 
     @State private var copied = false
     @State private var hovered = false
@@ -352,9 +363,9 @@ private struct TopClientRow: View {
         } label: {
             HStack(spacing: 12) {
                 Text("\(rank)")
-                    .font(Theme.figure(12, weight: .medium))
-                    .foregroundStyle(Theme.tertiaryText)
-                    .frame(width: 16, alignment: .trailing)
+                    .font(Theme.figure(12, weight: rank <= 3 ? .semibold : .medium))
+                    .foregroundStyle(rank <= 3 ? Theme.accent : Theme.tertiaryText)
+                    .frame(width: 18, alignment: .trailing)
 
                 Text(client.name)
                     .font(Theme.ui(13, weight: .medium))
@@ -367,12 +378,19 @@ private struct TopClientRow: View {
                     // Tinted pills are wider than the old dot-and-word ones.
                     .frame(width: 60, alignment: .leading)
 
-                // No utilisation bar: with unlimited quotas the bar measured
-                // nothing — every row but the first collapsed to a dot — so
-                // the figure is the whole story.
-                Text(ByteFormat.string(client.used))
-                    .font(Theme.figure(13))
-                    .frame(minWidth: 64, alignment: .trailing)
+                VStack(alignment: .trailing, spacing: 4) {
+                    Text(ByteFormat.string(client.used))
+                        .font(Theme.figure(13))
+                    Capsule()
+                        .fill(Theme.fill)
+                        .frame(width: 56, height: 3)
+                        .overlay(alignment: .leading) {
+                            Capsule()
+                                .fill(Theme.accent.opacity(0.75))
+                                .frame(width: max(3, 56 * share), height: 3)
+                        }
+                }
+                .frame(minWidth: 64, alignment: .trailing)
 
                 Button {
                     let text = client.email ?? client.name

@@ -52,7 +52,7 @@ struct ForecastStrip: View {
                     .foregroundStyle(iconColor)
 
                 Text(forecast.headline)
-                    .font(Theme.ui(12.5, weight: .medium))
+                    .font(Theme.ui(13, weight: .medium))
                     .foregroundStyle(onGradient ? Theme.altitudeHeroText : Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -68,11 +68,11 @@ struct ForecastStrip: View {
         // band-less strip was invisible: measured on the user's
         // screenshots the hero fill and the strip were the same colour,
         // and the hairline above it never separated them.
-        .padding(.horizontal, 12)
-        .padding(.vertical, showsTimeline ? 11 : 9)
+        .padding(.horizontal, 14)
+        .padding(.vertical, showsTimeline ? 12 : 10)
         .background(
             wash,
-            in: RoundedRectangle(cornerRadius: Theme.controlRadius, style: .continuous)
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
         )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(forecast.headline)
@@ -121,10 +121,17 @@ struct ForecastTimeline: View {
         return max(0, forecast.remainingBytes - Int(min(spent, Double(Int.max))))
     }
 
-    private let dot: CGFloat = 9
+    private let dot: CGFloat = 11
+
+    /// Track behind the progress segment. The old 2pt hairline read as a
+    /// scratch on the light gradient (Batch J); a 4pt rounded track with
+    /// the elapsed stretch filled gives the strip a progress-bar body.
+    private var trackColor: Color {
+        onGradient ? Theme.altitudeHeroText.opacity(0.16) : Theme.fill
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 7) {
             GeometryReader { proxy in
                 let width = proxy.size.width
                 let inset = dot / 2
@@ -132,20 +139,29 @@ struct ForecastTimeline: View {
                 let split = inset + span * (runsOut ? exhaustFraction : 1)
                 let mid = proxy.size.height / 2
                 ZStack(alignment: .topLeading) {
-                    Path { path in
-                        path.move(to: CGPoint(x: inset, y: mid))
-                        path.addLine(to: CGPoint(x: split, y: mid))
-                    }
-                    .stroke(lineColor, style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    Capsule()
+                        .fill(trackColor)
+                        .frame(width: span, height: 4)
+                        .position(x: inset + span / 2, y: mid)
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [lineColor.opacity(0.75), lineColor],
+                                startPoint: .leading, endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(4, split - inset), height: 4)
+                        .position(x: inset + max(4, split - inset) / 2, y: mid)
                     if runsOut {
                         Path { path in
                             path.move(to: CGPoint(x: split, y: mid))
                             path.addLine(to: CGPoint(x: width - inset, y: mid))
                         }
-                        .stroke(dangerColor, style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
+                        .stroke(dangerColor, style: StrokeStyle(lineWidth: 2.5, dash: [4, 3]))
                     }
                     Circle()
                         .fill(lineColor)
+                        .overlay(Circle().strokeBorder(Theme.surface.opacity(0.9), lineWidth: 2))
                         .frame(width: dot, height: dot)
                         .position(x: inset, y: mid)
                     if runsOut {
@@ -156,7 +172,7 @@ struct ForecastTimeline: View {
                         .position(x: width - inset, y: mid)
                 }
             }
-            .frame(height: dot + 2)
+            .frame(height: dot + 3)
 
             HStack(spacing: 6) {
                 Text("今天 \(DateFormats.string("M/d", now))")
@@ -183,7 +199,7 @@ struct ForecastTimeline: View {
     private func ring(_ color: Color) -> some View {
         Circle()
             .fill(Theme.surface)
-            .overlay(Circle().strokeBorder(color, lineWidth: 2))
+            .overlay(Circle().strokeBorder(color, lineWidth: 2.5))
             .frame(width: dot, height: dot)
     }
 

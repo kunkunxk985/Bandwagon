@@ -73,14 +73,16 @@ struct MiniTrafficCard: View {
 
     private func legend(_ title: String, value: Int, color: Color, dashed: Bool = false) -> some View {
         HStack(spacing: 6) {
-            // The trend page's line sample, not a square: the dashed upload
-            // encoding has to survive the trip to this card (L3).
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 2))
-                path.addLine(to: CGPoint(x: 14, y: 2))
-            }
-            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dashed ? [4, 3] : []))
-            .frame(width: 14, height: 4)
+            // A miniature of the bars below, not a line sample: the legend
+            // should speak the chart's own language (Batch J). Upload keeps
+            // its dashed identity as a hollow swatch.
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(dashed ? color.opacity(0.35) : color)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                        .strokeBorder(color, lineWidth: dashed ? 1 : 0)
+                )
+                .frame(width: 10, height: 10)
             Text(title)
                 .font(Theme.label)
                 .foregroundStyle(Theme.secondaryText)
@@ -100,6 +102,12 @@ struct MiniTrafficCard: View {
                     Rectangle()
                         .fill(Theme.hairline)
                         .frame(height: 1)
+                    // Half-height gridline so bar heights have a reference
+                    // besides the axis labels (Batch J).
+                    Rectangle()
+                        .fill(Theme.hairline.opacity(0.7))
+                        .frame(height: 1)
+                        .offset(y: -plotHeight / 2)
                     HStack(alignment: .bottom, spacing: 8) {
                         ForEach(buckets) { bucket in
                             HStack(alignment: .bottom, spacing: 4) {
@@ -182,17 +190,24 @@ struct MiniTrafficCard: View {
         }
     }
 
-    /// Flat bars, rounded only at the top. 12pt wide: at 9 the pairs read as
-    /// pinstripes beside the clients card, and the chart had no weight of its
-    /// own. The partial current day is drawn lighter so its short bar reads
-    /// as "not over yet" rather than as a drop in traffic — 0.7, not 0.45:
-    /// at 0.45 the today pair looked greyed out, a rendering fault rather
-    /// than a deliberate dimming. The "今日" label already names the partial
-    /// day, so the dimming only needs to whisper.
+    /// Bars rounded only at the top, 10pt wide with a vertical gradient
+    /// (full strength at the cap, easing toward the baseline) so the pair
+    /// reads as one measured column instead of two flat slabs (Batch J).
+    /// The partial current day keeps full colour but gains a ring, so its
+    /// short bar reads as "still counting" rather than faded out.
     private func bar(height: CGFloat, color: Color, highlighted: Bool) -> some View {
-        UnevenRoundedRectangle(topLeadingRadius: 3, topTrailingRadius: 3, style: .continuous)
-            .fill(color.opacity(highlighted ? 0.7 : 1))
-            .frame(width: 12, height: height)
+        UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
+            .fill(
+                LinearGradient(
+                    colors: [color, color.opacity(0.72)],
+                    startPoint: .top, endPoint: .bottom
+                )
+            )
+            .overlay(
+                UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
+                    .strokeBorder(color, lineWidth: highlighted ? 1.5 : 0)
+            )
+            .frame(width: 10, height: height)
     }
 
     private func barHeight(_ value: Int) -> CGFloat {
