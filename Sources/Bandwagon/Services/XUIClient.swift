@@ -2,7 +2,7 @@ import Foundation
 
 enum XUIClient {
     static func fetch(_ settings: AppSettings) async throws -> XUIOverview {
-        try await withConnection(settings) { base, session, csrf in
+        try await withConnection(settings, retryOnAuthFailure: true) { base, session, csrf in
             try await overview(base: base, settings: settings, session: session, csrf: csrf)
         }
     }
@@ -80,7 +80,7 @@ enum XUIClient {
     /// the sub domain, port, path and TLS into each URI (filling in any left
     /// blank), and unlike `setting/all` it carries no secrets.
     static func subscriptionBases(_ settings: AppSettings) async throws -> SubscriptionBases {
-        try await withConnection(settings) { base, session, csrf in
+        try await withConnection(settings, retryOnAuthFailure: true) { base, session, csrf in
             let raw = try await request(
                 "POST", base: base, path: "/panel/api/setting/defaultSettings",
                 settings: settings, session: session, csrf: csrf
@@ -152,30 +152,116 @@ enum XUIClient {
         return base
     }
 
-    /// One authenticated session per call: log in (unless an API token is set),
-    /// run `body`, tear the session down.
+    /// The authenticated panel session, kept across refreshes. Logging in
+    /// costs three serial round trips (login page, login POST, fresh CSRF)
+    /// through whatever proxy reaches the panel; paying that on every poll
+    /// and every manual refresh was most of the wait. Keyed by base +
+    /// credentials, so editing settings can never reuse a stale login.
+    private actor SessionCache {
+        struct Entry {
+            let base: String
+            let username: String
+            let password: String
+            let session: URLSession
+            let csrf: String?
+            /// The online-list route that last answered with the documented
+            /// shape, so an empty online set costs one request, not four.
+            var onlineRoute: (method: String, path: String)?
+        }
+
+        private var entry: Entry?
+
+        func cached(base: String, settings: AppSettings) -> Entry? {
+            guard let entry, entry.base == base,
+                  entry.username == settings.xuiUsername,
+                  entry.password == settings.xuiPassword else { return nil }
+            return entry
+        }
+
+        func store(_ newEntry: Entry) {
+            if let old = entry, old.session !== newEntry.session {
+                old.session.invalidateAndCancel()
+            }
+            entry = newEntry
+        }
+
+        func rememberOnlineRoute(base: String, method: String, path: String) {
+            guard entry?.base == base else { return }
+            entry?.onlineRoute = (method, path)
+        }
+
+        func invalidate(base: String) {
+            guard entry?.base == base else { return }
+            entry?.session.invalidateAndCancel()
+            entry = nil
+        }
+    }
+
+    private static let sessionCache = SessionCache()
+
+    /// Runs `body` on an authenticated session, reusing the cached login
+    /// when one matches. A read that fails with an auth error (the panel
+    /// session expired server-side) drops the cache, logs in fresh, and
+    /// retries once; writes never retry — a refused write must surface,
+    /// not silently run twice — but they still invalidate the cache so
+    /// the next refresh re-logs in. A pending 2FA code always forces a
+    /// fresh login: the code is single-use and belongs to that attempt.
     private static func withConnection<T>(
         _ settings: AppSettings,
+        retryOnAuthFailure: Bool = false,
         _ body: (String, URLSession, String?) async throws -> T
     ) async throws -> T {
-        let session = makeSession()
-        defer { session.invalidateAndCancel() }
         let base = try normalizedBaseURLString(from: settings.xuiBaseUrl)
-        var csrf: String?
-        if settings.xuiApiToken.isEmpty {
-            csrf = try await login(base: base, settings: settings, session: session)
-            // The token scraped from the login page belongs to the pre-login
-            // session. 3X-UI only accepts X-CSRF-Token on unsafe methods when
-            // it matches the token stored in the *current* session, so POSTs
-            // made with the pre-login token can be rejected (403) while GETs
-            // keep working — the panel then looks fine in a browser while the
-            // app reports everyone offline. The panel's own SPA fetches a
-            // fresh token at startup via GET /panel/csrf-token; do the same.
-            if let fresh = await freshCSRFToken(base: base, settings: settings, session: session, fallback: csrf) {
-                csrf = fresh
+        if !settings.xuiApiToken.isEmpty {
+            let session = makeSession()
+            defer { session.invalidateAndCancel() }
+            return try await body(base, session, nil)
+        }
+        if settings.xuiTwoFactor.isEmpty,
+           let cached = await sessionCache.cached(base: base, settings: settings) {
+            do {
+                return try await body(base, cached.session, cached.csrf)
+            } catch {
+                guard isAuthFailure(error) else { throw error }
+                await sessionCache.invalidate(base: base)
+                guard retryOnAuthFailure else { throw error }
             }
         }
-        return try await body(base, session, csrf)
+        let session = makeSession()
+        var csrf = try await login(base: base, settings: settings, session: session)
+        // The token scraped from the login page belongs to the pre-login
+        // session. 3X-UI only accepts X-CSRF-Token on unsafe methods when
+        // it matches the token stored in the *current* session, so POSTs
+        // made with the pre-login token can be rejected (403) while GETs
+        // keep working — the panel then looks fine in a browser while the
+        // app reports everyone offline. The panel's own SPA fetches a
+        // fresh token at startup via GET /panel/csrf-token; do the same.
+        if let fresh = await freshCSRFToken(base: base, settings: settings, session: session, fallback: csrf) {
+            csrf = fresh
+        }
+        await sessionCache.store(SessionCache.Entry(
+            base: base,
+            username: settings.xuiUsername,
+            password: settings.xuiPassword,
+            session: session,
+            csrf: csrf,
+            onlineRoute: nil
+        ))
+        do {
+            return try await body(base, session, csrf)
+        } catch {
+            if isAuthFailure(error) {
+                await sessionCache.invalidate(base: base)
+            }
+            throw error
+        }
+    }
+
+    private static func isAuthFailure(_ error: Error) -> Bool {
+        switch error as? XUIError {
+        case .authentication, .http(401), .http(403): return true
+        default: return false
+        }
     }
 
     /// Mints a CSRF token for the logged-in session, as the panel's own SPA
@@ -198,8 +284,11 @@ enum XUIClient {
     }
 
     private static func overview(base: String, settings: AppSettings, session: URLSession, csrf: String?) async throws -> XUIOverview {
+        // Independent reads: run them together instead of paying both
+        // round trips in series on every refresh.
+        async let onlineTask = onlineEmails(base: base, settings: settings, session: session, csrf: csrf)
         let inbounds = try await inboundsList(base: base, settings: settings, session: session, csrf: csrf)
-        let online = await onlineEmails(base: base, settings: settings, session: session, csrf: csrf)
+        let online = await onlineTask
         var clients = parseClients(inbounds: inbounds, online: online ?? [])
         // When the online set could not be read at all, do not pretend nobody
         // is online: a client whose last traffic stamp is fresh was online
@@ -392,22 +481,40 @@ enum XUIClient {
             ("GET", "/panel/api/inbounds/onlines"),
             ("GET", "/panel/api/clients/onlines"),
         ]
-        var emails = Set<String>()
-        var determined = false
-        for (method, path) in paths {
-            guard let raw = try? await request(method, base: base, path: path, settings: settings, session: session, csrf: csrf) else { continue }
-            guard raw is [Any] else { continue }
-            determined = true
+        func emails(in raw: Any) -> Set<String>? {
+            guard raw is [Any] else { return nil }
+            var found = Set<String>()
             for item in JSONValue.array(raw) {
-                if let s = item as? String, !s.isEmpty { emails.insert(s) }
+                if let s = item as? String, !s.isEmpty { found.insert(s) }
                 if let d = item as? [String: Any] {
                     let email = JSONValue.string(d["email"])
-                    if !email.isEmpty { emails.insert(email) }
+                    if !email.isEmpty { found.insert(email) }
                 }
             }
-            if !emails.isEmpty { break }
+            return found
         }
-        return determined ? emails : nil
+        // The route that answered last time goes first, and a determined
+        // answer from it — empty included — is accepted as-is. Without
+        // this, "nobody online" probed all four routes on every refresh.
+        // A failed or misshapen answer falls through to the full scan.
+        if let known = await sessionCache.cached(base: base, settings: settings)?.onlineRoute,
+           let raw = try? await request(known.method, base: base, path: known.path, settings: settings, session: session, csrf: csrf),
+           let found = emails(in: raw) {
+            return found
+        }
+        var determined: (method: String, path: String, emails: Set<String>)?
+        for (method, path) in paths {
+            guard let raw = try? await request(method, base: base, path: path, settings: settings, session: session, csrf: csrf),
+                  let found = emails(in: raw) else { continue }
+            if determined == nil { determined = (method, path, found) }
+            if !found.isEmpty {
+                determined = (method, path, found)
+                break
+            }
+        }
+        guard let determined else { return nil }
+        await sessionCache.rememberOnlineRoute(base: base, method: determined.method, path: determined.path)
+        return determined.emails
     }
 
     /// How fresh `lastOnline` must be for a client to count as online when the

@@ -577,6 +577,7 @@ extension UsageHero {
 /// same size and weight (Batch J). Values without a recognised unit
 /// suffix render whole.
 struct HeroFigureText: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let value: String
     var size: CGFloat = 20
     var unitColor: Color = Theme.secondaryText
@@ -592,6 +593,10 @@ struct HeroFigureText: View {
         HStack(alignment: .firstTextBaseline, spacing: 4) {
             Text(parts.figure)
                 .font(Theme.number(size, weight: .medium))
+                // Refreshes roll the digits instead of hard-cutting
+                // (Batch N); reduce-motion keeps the cut.
+                .contentTransition(reduceMotion ? .identity : .numericText())
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: parts.figure)
             if let unit = parts.unit {
                 Text(unit)
                     .font(Theme.ui(size * 0.52, weight: .medium))
