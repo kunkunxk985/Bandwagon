@@ -473,9 +473,9 @@ struct RingMeter: View {
     /// Track behind the arc. The hero passes the stronger gradient track;
     /// everywhere else the quiet fill is right.
     var track: Color = Theme.fill
-    var size: CGFloat = 112
-    var lineWidth: CGFloat = 9
-    var labelSize: CGFloat = 24
+    var size: CGFloat = 104
+    var lineWidth: CGFloat = 8
+    var labelSize: CGFloat = 21
 
     var body: some View {
         ZStack {
@@ -522,16 +522,14 @@ struct UsageHero: View {
         HStack(alignment: .center, spacing: 24) {
             RingMeter(progress: progress, label: percentage, tint: tint, track: onGradient ? Theme.altitudeHeroTrack : Theme.fill)
 
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 Text("本期已用")
                     .font(Theme.label)
-                    .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
-                Text(used)
-                    .font(Theme.number(34))
-                    .lineLimit(1)
+                    .foregroundStyle(heroLabelColor)
+                HeroFigureText(value: used, size: 30, unitColor: heroLabelColor)
                 Text("套餐 \(quota)")
                     .font(Theme.ui(12.5, weight: .medium))
-                    .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
+                    .foregroundStyle(heroLabelColor)
                     .monospacedDigit()
                     .lineLimit(1)
             }
@@ -546,21 +544,64 @@ struct UsageHero: View {
                 if let today {
                     UsageHeroMetric(title: "今日", value: today, onGradient: onGradient)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    StatDivider(height: 40)
+                    StatDivider(height: 36)
                 }
                 if let dailyAverage {
                     UsageHeroMetric(title: "日均", value: dailyAverage, onGradient: onGradient)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                    StatDivider(height: 40)
+                    StatDivider(height: 36)
                 }
                 UsageHeroMetric(title: "剩余", value: remaining, onGradient: onGradient)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                StatDivider(height: 40)
+                StatDivider(height: 36)
                 UsageHeroMetric(title: "距重置", value: reset, detail: resetDate, onGradient: onGradient)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity)
         }
+    }
+}
+
+
+extension UsageHero {
+    /// Labels on the gradient sit one step behind the figures: full-ink
+    /// labels beside 30pt figures read as the same voice shouting twice
+    /// (Batch J). Off the gradient the secondary token already steps back.
+    var heroLabelColor: Color {
+        onGradient ? Theme.altitudeHeroText.opacity(0.66) : Theme.secondaryText
+    }
+}
+
+/// A hero figure with its unit stepped down: "293" carries the size,
+/// "GB" rides as a smaller, quieter suffix instead of competing at the
+/// same size and weight (Batch J). Values without a recognised unit
+/// suffix render whole.
+struct HeroFigureText: View {
+    let value: String
+    var size: CGFloat = 20
+    var unitColor: Color = Theme.secondaryText
+
+    private var parts: (figure: String, unit: String?) {
+        for unit in [" GB", " MB", " KB", " 天"] where value.hasSuffix(unit) {
+            return (String(value.dropLast(unit.count)), String(unit.dropFirst()))
+        }
+        return (value, nil)
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+            Text(parts.figure)
+                .font(Theme.number(size, weight: .medium))
+            if let unit = parts.unit {
+                Text(unit)
+                    .font(Theme.ui(size * 0.52, weight: .medium))
+                    .foregroundStyle(unitColor)
+            }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(value)
     }
 }
 
@@ -570,18 +611,19 @@ private struct UsageHeroMetric: View {
     var detail: String? = nil
     var onGradient = false
 
+    private var labelColor: Color {
+        onGradient ? Theme.altitudeHeroText.opacity(0.66) : Theme.secondaryText
+    }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 4) {
             Text(title)
                 .font(Theme.label)
-                .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.secondaryText)
-            Text(value)
-                .font(Theme.number(22))
-                .minimumScaleFactor(0.85)
-                .lineLimit(1)
+                .foregroundStyle(labelColor)
+            HeroFigureText(value: value, size: 20, unitColor: labelColor)
             Text(detail ?? " ")
                 .font(Theme.label)
-                .foregroundStyle(onGradient ? Theme.altitudeHeroText : Theme.tertiaryText)
+                .foregroundStyle(onGradient ? Theme.altitudeHeroText.opacity(0.55) : Theme.tertiaryText)
                 .monospacedDigit()
                 .lineLimit(1)
         }
