@@ -87,12 +87,14 @@ struct SettingsView: View {
             }
             .padding(.top, 4)
             .padding(.bottom, Theme.pagePadding)
-            // The 760pt column is anchored to the same 28pt page grid as
-            // the data pages. On a narrow window the outer padding wins,
-            // so the effective width is the detail width minus 56pt.
+            // Settings is a single reading column, centred in the detail
+            // area like macOS System Settings instead of hugging the
+            // leading edge with a void on the right. The column caps at
+            // 640pt so rows stay scannable; on a narrow window the 28pt
+            // page padding wins and the column shrinks to fit.
             .frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.pagePadding)
+            .frame(maxWidth: .infinity)
         }
         .navigationTitle("设置")
         // ⌘S lives in the File menu now (Batch H); publish the save
@@ -108,10 +110,6 @@ struct SettingsView: View {
         }
         .onChange(of: draft.refreshSeconds) { _, newValue in
             guard newValue != model.settings.refreshSeconds else { return }
-            performSave()
-        }
-        .onChange(of: draft.syncClientResetWithServer) { _, newValue in
-            guard newValue != model.settings.syncClientResetWithServer else { return }
             performSave()
         }
         .onChange(of: draft.autoUpdate) { _, newValue in
@@ -182,8 +180,6 @@ struct SettingsView: View {
                 insetExpandedContent: false
             ) {
                 VStack(alignment: .leading, spacing: 0) {
-                    groupedDivider
-                    trafficResetSyncRow
                     groupedDivider
                     softwareUpdateRow
                     groupedDivider
@@ -384,16 +380,6 @@ struct SettingsView: View {
             tone: .menuBar,
             accessibilityTitle: "在菜单栏显示",
             isOn: $showMenuBar
-        )
-    }
-
-    private var trafficResetSyncRow: some View {
-        toggleRow(
-            title: "流量重置与服务器同步",
-            icon: "clock.arrow.2.circlepath",
-            tone: .sync,
-            accessibilityTitle: "流量重置与服务器同步",
-            isOn: $draft.syncClientResetWithServer
         )
     }
 

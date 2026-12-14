@@ -158,7 +158,6 @@ struct ContrastRegression {
             ("appearance", 0x7162AD),
             ("menuBar", 0x24779B),
             ("advanced", 0xB45F06),
-            ("sync", 0x0E7C86),
             ("update", 0x157A46),
         ]
         for (tone, golden) in iconGoldens {

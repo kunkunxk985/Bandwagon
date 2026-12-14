@@ -186,7 +186,7 @@ enum Theme {
     /// against the dark panel under 3:1 (measured). Depth comes from the
     /// gradient's darkened foot, highlight and shadow instead.
     enum IconTone {
-        case connection, clients, automation, appearance, menuBar, advanced, sync, update
+        case connection, clients, automation, appearance, menuBar, advanced, update
 
         var baseHex: UInt32 {
             switch self {
@@ -196,7 +196,6 @@ enum Theme {
             case .appearance: 0x7162AD
             case .menuBar: 0x24779B
             case .advanced: 0xB45F06
-            case .sync: 0x0E7C86
             case .update: 0x157A46
             }
         }
@@ -413,9 +412,10 @@ enum Theme {
     static let groupedHeadingSpacing: CGFloat = 8
     /// Recessed form/editor surface inside a panel or group.
     static let insetRadius: CGFloat = 10
-    /// Settings column: wide enough for the form, anchored to the page
-    /// grid instead of floating in the middle of a wide window.
-    static let settingsColumnWidth: CGFloat = 760
+    /// Settings column: capped at a System Settings-like reading width
+    /// and centred in the detail area; wider rows only stretch the gap
+    /// between a label and its control.
+    static let settingsColumnWidth: CGFloat = 640
     /// Focused-task column for onboarding; centred on purpose.
     static let onboardingColumnWidth: CGFloat = 560
     static let detailSheetWidth: CGFloat = 560

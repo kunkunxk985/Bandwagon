@@ -53,7 +53,7 @@ struct SettingsPersistenceRegression {
             settings.contains("object[\"APPEARANCE\"] = settings.appearance.rawValue") &&
             settings.contains("static func saveAppearance(_ mode: AppearanceMode)") &&
             settings.contains("object[\"APPEARANCE\"] = mode.rawValue") &&
-            settings.contains("static let retiredKeys = [\"REFRESH_INTERVAL\", \"THEME\"]") &&
+            settings.contains("\"REFRESH_INTERVAL\", \"THEME\"") && settings.contains("\"SYNC_CLIENT_RESET_WITH_SERVER\"") &&
             !settings.contains("object[\"THEME\"]"),
             "appearance must persist in settings.json and must not revive the retired THEME key"
         )
