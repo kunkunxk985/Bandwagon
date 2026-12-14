@@ -82,10 +82,9 @@ struct UICompositionRegression {
         )
         require(
             settings.contains(".frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)") &&
-            settings.contains(".frame(maxWidth: .infinity, alignment: .leading)") &&
-            theme.contains("static let settingsColumnWidth: CGFloat = 760") &&
-            !settings.contains(".frame(maxWidth: .infinity, alignment: .center)"),
-            "Settings must sit on the page grid, leading-aligned in its 760pt column, not centred in a void"
+            settings.contains(".frame(maxWidth: .infinity)") &&
+            theme.contains("static let settingsColumnWidth: CGFloat = 640"),
+            "Settings column must cap at 640pt and centre in the detail area, not hug the leading edge"
         )
         require(
             !overview.contains("action: {},") && !clients.contains("action: {},"),

@@ -87,12 +87,14 @@ struct SettingsView: View {
             }
             .padding(.top, 4)
             .padding(.bottom, Theme.pagePadding)
-            // The 760pt column is anchored to the same 28pt page grid as
-            // the data pages. On a narrow window the outer padding wins,
-            // so the effective width is the detail width minus 56pt.
+            // Settings is a single reading column, centred in the detail
+            // area like macOS System Settings instead of hugging the
+            // leading edge with a void on the right. The column caps at
+            // 640pt so rows stay scannable; on a narrow window the 28pt
+            // page padding wins and the column shrinks to fit.
             .frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Theme.pagePadding)
+            .frame(maxWidth: .infinity)
         }
         .navigationTitle("设置")
         // ⌘S lives in the File menu now (Batch H); publish the save
