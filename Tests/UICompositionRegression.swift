@@ -589,8 +589,8 @@ struct UICompositionRegression {
             clients.contains("case .online: hit = client.isConnected") &&
             clients.contains("case .warn: hit = client.isWarned") &&
             clients.contains("case .off: hit = client.isDeactivated") &&
-            clients.contains("clients.filter(\\.isConnected)") &&
-            clients.contains("filter(\\.isWarned)") &&
+            clients.contains("if client.isConnected { onlineCount += 1 }") &&
+            clients.contains("if client.isWarned { warnCount += 1 }") &&
             !clients.contains("state == .online"),
             "在线 includes every connected client, including those who are also warned"
         )

@@ -37,14 +37,17 @@ enum BWHError: LocalizedError {
 
 enum BWHClient {
     static func fetch(_ settings: AppSettings) async throws -> (BWHOverview, [HistoryPoint]) {
-        let info = try await call("getServiceInfo", settings: settings, timeout: 20)
-
-        // `ve_used_disk_space_b` and `ve_status` are NOT part of getServiceInfo — KiwiVM
-        // only reports them from getLiveServiceInfo, and only on KVM. Read that here, and
-        // concurrently with the usage stats, because KiwiVM documents the live call as
-        // taking up to 15 seconds; run in series it would add that to every refresh.
+        // All three calls start together. `ve_used_disk_space_b` and
+        // `ve_status` are NOT part of getServiceInfo — KiwiVM only reports
+        // them from getLiveServiceInfo, and only on KVM — and KiwiVM
+        // documents the live call as taking up to 15 seconds, so nothing
+        // here may wait in series. getServiceInfo is awaited first: if it
+        // throws, leaving the scope cancels the optional calls instead of
+        // letting a failure wait on them.
+        async let infoRaw = callData("getServiceInfo", settings: settings, timeout: 20)
         async let liveRaw = optionalData("getLiveServiceInfo", settings: settings, timeout: 45)
         async let statsRaw = optionalData("getRawUsageStats", settings: settings, timeout: 40)
+        let info = try decode(try await infoRaw)
         let (liveBytes, statsBytes) = await (liveRaw, statsRaw)
         let live = liveBytes.flatMap { try? decode($0) } ?? [:]
         let stats = statsBytes.flatMap { try? decode($0) } ?? [:]
@@ -141,10 +144,6 @@ enum BWHClient {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else { throw BWHError.http(code) }
         return data
-    }
-
-    private static func call(_ command: String, settings: AppSettings, timeout: TimeInterval) async throws -> [String: Any] {
-        try decode(try await callData(command, settings: settings, timeout: timeout))
     }
 
     private static func decode(_ data: Data) throws -> [String: Any] {

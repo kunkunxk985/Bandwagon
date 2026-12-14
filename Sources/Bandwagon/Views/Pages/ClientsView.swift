@@ -54,7 +54,14 @@ struct ClientsView: View {
     // MARK: - 汇总与筛选
 
     private func header(_ clients: [Client]) -> some View {
-        let warnCount = clients.filter(\.isWarned).count
+        // One pass for both counts; the header re-renders on every
+        // keystroke in the search field.
+        var warnCount = 0
+        var onlineCount = 0
+        for client in clients {
+            if client.isWarned { warnCount += 1 }
+            if client.isConnected { onlineCount += 1 }
+        }
         return VStack(alignment: .leading, spacing: Theme.gap) {
             Panel(padding: 20) {
                 HStack(spacing: 20) {
@@ -63,7 +70,7 @@ struct ClientsView: View {
                     SummaryTile(
                         dotColor: ClientState.online.swiftColor,
                         title: "在线",
-                        value: model.overview.xui?.onlineUnknown == true ? "未知" : "\(clients.filter(\.isConnected).count)"
+                        value: model.overview.xui?.onlineUnknown == true ? "未知" : "\(onlineCount)"
                     )
                     StatDivider(height: 40)
                     SummaryTile(
@@ -154,6 +161,9 @@ struct ClientsView: View {
 
     @ViewBuilder
     private var listContent: some View {
+        // Filter+sort once per render, not once for the empty check and
+        // again for the rows.
+        let visible = visibleClients
         if model.overview.xui == nil && model.xuiLoading {
             ClientsLoadingSkeleton()
         } else if let error = model.overview.xui?.error {
@@ -180,13 +190,13 @@ struct ClientsView: View {
                 )
                 .padding(.horizontal, Theme.pagePadding)
                 .modifier(CenterWhenShort(enabled: true, reserving: Theme.pageHeaderHeight))
-            } else if visibleClients.isEmpty {
+            } else if visible.isEmpty {
                 filteredEmptyState
             } else {
                 Panel(padding: 0) {
                     LazyVStack(spacing: 0, pinnedViews: .sectionHeaders) {
                         Section {
-                            ForEach(Array(visibleClients.enumerated()), id: \.element.id) { index, client in
+                            ForEach(Array(visible.enumerated()), id: \.element.id) { index, client in
                                 if index > 0 {
                                     CardDivider()
                                         .padding(.leading, ClientColumns.inset)
@@ -235,6 +245,7 @@ struct ClientsView: View {
 
     private var visibleClients: [Client] {
         guard let all = model.overview.xui?.clients else { return [] }
+        let q = query.lowercased()
         var list = all.filter { client in
             let hit: Bool
             switch filter {
@@ -246,8 +257,7 @@ struct ClientsView: View {
             case .off: hit = client.isDeactivated
             }
             guard hit else { return false }
-            if query.isEmpty { return true }
-            let q = query.lowercased()
+            if q.isEmpty { return true }
             return client.name.lowercased().contains(q) || (client.email?.lowercased().contains(q) ?? false)
         }
         list.sort { lhs, rhs in
