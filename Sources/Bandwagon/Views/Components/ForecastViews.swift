@@ -100,13 +100,18 @@ struct ForecastTimeline: View {
     }
     private var resetDate: Date { now.addingTimeInterval(forecast.daysLeft * 86_400) }
     private var exhaustDate: Date { now.addingTimeInterval(forecast.daysUntilExhausted * 86_400) }
-    /// Line and today-dot colour. Accent on the light hero gradient is
-    /// the gradient's own hue at the same luminance — invisible — so
-    /// the light-gradient line takes the hero ink (Batch F); the dark
-    /// gradient and the panels keep the verdict colours.
+    /// Line and today-dot colour. A tight verdict is warning-orange on
+    /// both pages — the overview used to override it to hero ink, so
+    /// the same forecast read black on one page and orange on the
+    /// other (seen on the user's Mac, 2026-12-16). Only the safe
+    /// accent needs the ink substitution: accent on the light hero
+    /// gradient is the gradient's own hue at the same luminance —
+    /// invisible — so the light-gradient safe line takes the hero
+    /// ink (Batch F); the dark gradient and the panels keep accent.
     private var lineColor: Color {
+        if forecast.verdict == .tight { return Theme.warning }
         if onGradient && colorScheme == .light { return Theme.altitudeHeroText }
-        return forecast.verdict == .tight ? Theme.warning : Theme.accent
+        return Theme.accent
     }
 
     /// Dashed run-out stretch and its ring: base danger reads 2.3:1 on

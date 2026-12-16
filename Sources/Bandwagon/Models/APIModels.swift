@@ -128,6 +128,22 @@ struct Client: Codable, Identifiable, Hashable {
         return DateFormats.string("yyyy/MM/dd HH:mm:ss", date, timeZone: timeZone)
     }
 
+    /// Row-sized last-online: relative age ("3 小时前"), because the
+    /// full timestamp down every row was noise at table size (seen
+    /// 2026-12-16). The exact instant stays in `lastOnlineText`,
+    /// shown as the row's help text. Future stamps (clock skew)
+    /// read as 刚刚 rather than a negative age.
+    func lastOnlineRelativeText(now: Date = Date()) -> String {
+        if isConnected { return "现在" }
+        guard let date = Self.unixDate(lastOnline) else { return "—" }
+        let seconds = now.timeIntervalSince(date)
+        if seconds < 60 { return "刚刚" }
+        if seconds < 3600 { return "\(Int(seconds / 60)) 分钟前" }
+        if seconds < 86_400 { return "\(Int(seconds / 3600)) 小时前" }
+        if seconds < 30 * 86_400 { return "\(Int(seconds / 86_400)) 天前" }
+        return DateFormats.string("yyyy/MM/dd", date)
+    }
+
     /// Short expiry text. No expiry is a dash, not a sentence.
     /// A "starts on first use" duration stays one short phrase.
     func expiryLabel(timeZone: TimeZone = .current) -> String {

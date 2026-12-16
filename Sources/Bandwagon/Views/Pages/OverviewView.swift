@@ -381,13 +381,16 @@ private struct TopClientRow: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     Text(ByteFormat.string(client.used))
                         .font(Theme.figure(13))
+                    // 72×4: at 56×3 the bar was nearly invisible on
+                    // the user's Mac (2026-12-16), which defeats the
+                    // at-a-glance comparison it exists for.
                     Capsule()
                         .fill(Theme.fill)
-                        .frame(width: 56, height: 3)
+                        .frame(width: 72, height: 4)
                         .overlay(alignment: .leading) {
                             Capsule()
-                                .fill(Theme.accent.opacity(0.75))
-                                .frame(width: max(3, 56 * share), height: 3)
+                                .fill(Theme.accent.opacity(0.9))
+                                .frame(width: max(4, 72 * share), height: 4)
                         }
                 }
                 .frame(minWidth: 64, alignment: .trailing)

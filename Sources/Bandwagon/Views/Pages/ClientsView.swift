@@ -80,7 +80,10 @@ struct ClientsView: View {
                         valueColor: warnCount > 0 ? ClientState.warn.textColor : .primary
                     )
                     StatDivider(height: 40)
-                    SummaryTile(title: "总用量", value: ByteFormat.string(totalUsed(clients)))
+                    // Sum of the clients' counters, not the cycle
+                    // total on the overview hero — the bare 总用量
+                    // label invited comparing the two (2026-12-16).
+                    SummaryTile(title: "客户端合计", value: ByteFormat.string(totalUsed(clients)))
                 }
             }
 
@@ -438,12 +441,14 @@ struct ClientRow: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Text(client.lastOnlineText())
+                Text(client.lastOnlineRelativeText())
                     .font(Theme.figure(ClientRowTypography.size, weight: .medium))
                     .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.textColor) : AnyShapeStyle(Theme.tertiaryText))
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .help("上次在线 \(client.lastOnlineText())")
+                    .accessibilityLabel("上次在线 \(client.lastOnlineText())")
 
                 usageLine
 

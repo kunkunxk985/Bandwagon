@@ -289,9 +289,10 @@ struct UICompositionRegression {
         )
         require(
             miniTraffic.contains("yScale") &&
-            miniTraffic.contains("TrafficChartData.axisLabel(Double(maxValue))") &&
-            miniTraffic.contains("TrafficChartData.axisLabel(Double(maxValue) / 2)"),
-            "The mini chart carries a readable Y scale (max, half, zero) so bar heights mean something"
+            miniTraffic.contains("TrafficChartData.axisLabel(axisMaximum)") &&
+            miniTraffic.contains("TrafficChartData.axisLabel(axisMaximum / 2)") &&
+            miniTraffic.contains("niceAxisMaximum"),
+            "The mini chart carries a readable Y scale (rounded ceiling, half, zero) so bar heights mean something and labels are whole figures"
         )
         require(
             miniTraffic.contains("highlighted ? 1.5 : 0"),
@@ -576,14 +577,13 @@ struct UICompositionRegression {
         require(
             models.contains("yyyy/MM/dd HH:mm:ss") &&
             models.contains("return \"现在\"") &&
-            !models.contains("小时前") &&
-            !models.contains("分钟前") &&
-            !modelPresentation.contains("小时前") &&
-            !clients.contains("小时前") &&
+            models.contains("lastOnlineRelativeText") &&
+            clients.contains("lastOnlineRelativeText()") &&
+            clients.contains("上次在线 \\(client.lastOnlineText())") &&
             !clients.contains("Spacer(minLength: 0)") &&
             clients.contains("ClientColumnLayout") &&
             clients.contains("ClientColumnShare.widths(available:"),
-            "Last online is an absolute timestamp, and spare width is shared across the client columns"
+            "Last online rows read as a relative age with the absolute timestamp kept as help text (2026-12-16), and spare width is shared across the client columns"
         )
         require(
             clients.contains("case .online: hit = client.isConnected") &&
