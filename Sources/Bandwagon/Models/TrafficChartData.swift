@@ -453,6 +453,24 @@ enum TrafficChartData {
         return "\(Int(value)) B"
     }
 
+    /// Round a chart maximum up to a 1/2/5 step in GiB (or MiB below
+    /// 1 GiB), so axis labels land on whole figures — the mini chart
+    /// used to label its raw peak, e.g. 55 GB over 28 GB, which reads
+    /// as noise rather than a scale (seen 2026-12-16). Bars scale to
+    /// the rounded maximum, so heights stay honest against the labels.
+    static func niceAxisMaximum(_ bytes: Double) -> Double {
+        let gib = 1_073_741_824.0
+        let mib = 1_048_576.0
+        let unit = bytes >= gib ? gib : mib
+        let value = max(1, bytes / unit)
+        var step = 1.0
+        while step * 10 <= value { step *= 10 }
+        for multiplier in [1.0, 2.0, 5.0, 10.0] where value <= step * multiplier {
+            return step * multiplier * unit
+        }
+        return step * 10 * unit
+    }
+
     static func axisLabel(_ bytes: Double) -> String {
         let value = max(0, bytes)
         let gib = 1_073_741_824.0

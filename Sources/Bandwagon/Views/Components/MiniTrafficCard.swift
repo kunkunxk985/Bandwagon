@@ -31,6 +31,12 @@ struct MiniTrafficCard: View {
         max(1, buckets.map { max($0.inbound, $0.outbound) }.max() ?? 0)
     }
 
+    /// Axis ceiling rounded to a whole step; bars scale to it so the
+    /// labels (ceiling, half, zero) are round figures.
+    private var axisMaximum: Double {
+        TrafficChartData.niceAxisMaximum(Double(maxValue))
+    }
+
     private var dayTotal: Int {
         buckets.reduce(0) { saturatingAdd($0, saturatingAdd($1.inbound, $1.outbound)) }
     }
@@ -148,9 +154,9 @@ struct MiniTrafficCard: View {
     /// legible. Values, not gridlines: the card is too small for both.
     private var yScale: some View {
         VStack(spacing: 0) {
-            scaleLabel(TrafficChartData.axisLabel(Double(maxValue)))
+            scaleLabel(TrafficChartData.axisLabel(axisMaximum))
             Spacer(minLength: 0)
-            scaleLabel(TrafficChartData.axisLabel(Double(maxValue) / 2))
+            scaleLabel(TrafficChartData.axisLabel(axisMaximum / 2))
             Spacer(minLength: 0)
             scaleLabel("0")
         }
@@ -211,7 +217,7 @@ struct MiniTrafficCard: View {
     }
 
     private func barHeight(_ value: Int) -> CGFloat {
-        let ratio = Double(value) / Double(maxValue)
+        let ratio = Double(value) / axisMaximum
         return max(3, CGFloat(ratio) * plotHeight)
     }
 

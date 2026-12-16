@@ -78,6 +78,18 @@ struct TrafficChartRegression {
             fail("traffic labels must expose readable units")
         }
 
+        // Axis ceilings round up to a 1/2/5 step so labels are whole
+        // figures: a 55 GiB peak labels 100/50/0, not 55/28/0.
+        let gib = 1_073_741_824.0
+        guard TrafficChartData.niceAxisMaximum(55 * gib) == 100 * gib,
+              TrafficChartData.niceAxisMaximum(20 * gib) == 20 * gib,
+              TrafficChartData.niceAxisMaximum(21 * gib) == 50 * gib,
+              TrafficChartData.niceAxisMaximum(3 * gib) == 5 * gib,
+              TrafficChartData.axisLabel(TrafficChartData.niceAxisMaximum(55 * gib)) == "100 GB",
+              TrafficChartData.axisLabel(TrafficChartData.niceAxisMaximum(55 * gib) / 2) == "50 GB" else {
+            fail("axis maximum must round up to a whole 1/2/5 step")
+        }
+
         let hourlyStart = utcCalendar.date(
             from: DateComponents(year: 2024, month: 1, day: 2, hour: 10)
         )!

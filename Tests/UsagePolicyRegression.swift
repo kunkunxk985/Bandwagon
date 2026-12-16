@@ -98,9 +98,16 @@ struct UsagePolicyRegression {
               makeClient(percent: 1, online: false, lastOnline: 0).lastOnlineText() == "—" else {
             fail("a missing last online must be a dash")
         }
-        let rendered = seen.lastOnlineText(timeZone: zone)
-        guard !rendered.contains("前"), !rendered.contains("刚刚") else {
-            fail("last online must not be a relative age")
+        // The row shows a relative age; the exact instant above stays
+        // available as help text. (Reversed 2026-12-16: full
+        // timestamps down every row were noise at table size.)
+        let threeHoursLater = stamped.addingTimeInterval(3 * 3600 + 600)
+        guard seen.lastOnlineRelativeText(now: threeHoursLater) == "3 小时前",
+              seen.lastOnlineRelativeText(now: stamped.addingTimeInterval(30)) == "刚刚",
+              seen.lastOnlineRelativeText(now: stamped.addingTimeInterval(2 * 86_400)) == "2 天前",
+              connected.lastOnlineRelativeText(now: threeHoursLater) == "现在",
+              makeClient(percent: 1, online: false, lastOnline: nil).lastOnlineRelativeText() == "—" else {
+            fail("last online row text must be a relative age")
         }
 
         guard ByteFormat.quota(nil) == "∞", ByteFormat.quota(0) == "∞" else {

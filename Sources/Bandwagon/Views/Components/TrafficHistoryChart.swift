@@ -235,6 +235,10 @@ struct TrafficHistoryChart: View {
             }
         }
         .padding(.trailing, 10)
+        // Reserve room under the plot for the hand-drawn date labels:
+        // without it they sit past the chart's bottom edge and the card
+        // clips them (seen on the user's Mac, 2026-12-16).
+        .padding(.bottom, 20)
         .frame(height: 300)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: range)
         .accessibilityElement(children: .combine)

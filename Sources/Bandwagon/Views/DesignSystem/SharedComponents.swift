@@ -536,26 +536,27 @@ struct UsageHero: View {
             .layoutPriority(1)
 
             // One flexible stat row: 今日 and 日均 fill the middle when
-            // available, and the cells share the width evenly, so the hero
-            // has no dead band between the used block and the remaining /
-            // reset cells. With neither stat the row is just the two end
-            // cells, spread the same way.
+            // available. Cells hug their figures and equal spacers sit
+            // between divider and next cell, so the visible gaps match
+            // even when figure widths differ — equal-width cells left a
+            // wider dead band after the narrower figure (seen on the
+            // user's Mac, 2026-12-16). With neither stat the row is
+            // just the two end cells, spread the same way.
             HStack(spacing: 0) {
                 if let today {
                     UsageHeroMetric(title: "今日", value: today, onGradient: onGradient)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     StatDivider(height: 36)
+                    Spacer(minLength: 4)
                 }
                 if let dailyAverage {
                     UsageHeroMetric(title: "日均", value: dailyAverage, onGradient: onGradient)
-                        .frame(maxWidth: .infinity, alignment: .leading)
                     StatDivider(height: 36)
+                    Spacer(minLength: 4)
                 }
                 UsageHeroMetric(title: "剩余", value: remaining, onGradient: onGradient)
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 StatDivider(height: 36)
+                Spacer(minLength: 4)
                 UsageHeroMetric(title: "距重置", value: reset, detail: resetDate, onGradient: onGradient)
-                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity)
         }
