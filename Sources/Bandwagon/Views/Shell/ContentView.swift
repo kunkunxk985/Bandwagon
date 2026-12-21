@@ -42,19 +42,25 @@ struct ContentView: View {
             sidebar
         } detail: {
             VStack(spacing: 0) {
-                ZStack {
-                    pageBackground
-                    Group {
-                        switch tab {
-                        case .overview: OverviewView(selectedTab: $tab)
-                        case .vps: VPSView(selectedTab: $tab)
-                        case .clients: ClientsView(selectedTab: $tab)
-                        case .settings: SettingsView()
-                        }
+                HStack(spacing: 0) {
+                    ZStack {
+                        pageBackground
+                        // Pages stay mounted. A switch destroyed ClientsView and
+                        // threw away the search the user had just typed.
+                        residentPage(.overview) { OverviewView(selectedTab: $tab) }
+                        residentPage(.vps) { VPSView(selectedTab: $tab) }
+                        residentPage(.clients) { ClientsView(selectedTab: $tab) }
+                        residentPage(.settings) { SettingsView() }
                     }
-                    // Cross-fade with a 4pt settle (Batch I); sliding whole
-                    // pages was more motion than a tab switch deserves.
-                    .transition(.opacity.combined(with: .offset(y: 4)))
+                    if let id = model.inspectedClientID {
+                        Rectangle()
+                            .fill(Theme.hairline)
+                            .frame(width: 1)
+                        ClientDetailSheet(clientID: id)
+                            .environment(model)
+                            .frame(width: Theme.detailSheetWidth)
+                            .background(Theme.elevated)
+                    }
                 }
                 // The status bar lives under the content only: the sidebar runs
                 // full height to the window bottom, so no seam sits beneath it.
@@ -76,15 +82,6 @@ struct ContentView: View {
         // Publish the page selection for the 显示 menu (⌘1/2/3/⌘, live
         // there now, not in zero-size hidden buttons — Batch H).
         .focusedSceneValue(\.selectedTab, $tab)
-        .sheet(isPresented: Binding(
-            get: { model.inspectedClientID != nil },
-            set: { if !$0 { model.inspectedClientID = nil } }
-        )) {
-            if let id = model.inspectedClientID {
-                ClientDetailSheet(clientID: id)
-                    .environment(model)
-            }
-        }
         .task {
             if DevSnapshot.directory != nil {
                 await DevSnapshot.run(model: model) { tab = $0 }
@@ -124,20 +121,32 @@ struct ContentView: View {
 
             Spacer()
 
-            if let error = model.error {
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.pillWarningText)
-                    Text(error)
-                        .font(Theme.label)
-                        .foregroundStyle(Theme.secondaryText)
-                        .lineLimit(3)
+            ForEach(serviceNotices, id: \.title) { notice in
+                Button {
+                    tab = notice.tab
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.pillWarningText)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(notice.title)
+                                .font(Theme.ui(11, weight: .semibold))
+                                .foregroundStyle(.primary)
+                            Text(notice.message)
+                                .font(Theme.label)
+                                .foregroundStyle(Theme.secondaryText)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .contentShape(Rectangle())
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.fill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .buttonStyle(.plain)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
             }
@@ -161,6 +170,27 @@ struct ContentView: View {
         .navigationSplitViewColumnWidth(min: 196, ideal: 208, max: 224)
     }
 
+    /// Both failures stay visible. `AppModel.error` prefers 3X-UI, which used
+    /// to hide a dead Bandwagon connection behind the panel's message.
+    private var serviceNotices: [(title: String, message: String, tab: Tab)] {
+        var items: [(title: String, message: String, tab: Tab)] = []
+        if let message = model.overview.bwh?.error {
+            items.append(("Bandwagon", message, .overview))
+        }
+        if let message = model.overview.xui?.error {
+            items.append(("3X-UI", message, .clients))
+        }
+        return items
+    }
+
+    private func residentPage<Content: View>(_ item: Tab, @ViewBuilder content: () -> Content) -> some View {
+        content()
+            .opacity(tab == item ? 1 : 0)
+            .allowsHitTesting(tab == item)
+            .accessibilityHidden(tab != item)
+            .zIndex(tab == item ? 1 : 0)
+    }
+
     private func sidebarItem(_ item: Tab) -> some View {
         SidebarButton(item: item, tab: $tab)
     }
@@ -175,6 +205,7 @@ struct ContentView: View {
 /// 34pt tall, 13pt label, and a selected fill strong enough to find at
 /// a glance — at accent 12% it dissolved into the sidebar material.
 private struct SidebarButton: View {
+    @Environment(AppModel.self) private var model
     let item: ContentView.Tab
     @Binding var tab: ContentView.Tab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -193,13 +224,49 @@ private struct SidebarButton: View {
                 Text(item.title)
                     .font(Theme.ui(13, weight: tab == item ? .semibold : .medium))
                     .foregroundStyle(.primary)
-                Spacer()
+                Spacer(minLength: 4)
+                sidebarBadge
             }
             .padding(.horizontal, 10)
             .frame(height: 34)
         }
         .buttonStyle(SidebarButtonStyle(selected: tab == item))
         .accessibilityAddTraits(tab == item ? .isSelected : [])
+    }
+
+    @ViewBuilder
+    private var sidebarBadge: some View {
+        switch item {
+        case .vps:
+            if model.overview.bwh?.usedBytes != nil {
+                Circle()
+                    .fill(serverHealthColor)
+                    .frame(width: 7, height: 7)
+                    .accessibilityLabel(model.overview.bwh?.healthLabel ?? "服务器状态")
+            }
+        case .clients:
+            let warnings = model.overview.xui?.clients?.filter(\.isWarned).count ?? 0
+            if warnings > 0 {
+                Text("\(warnings)")
+                    .font(Theme.figure(11, weight: .semibold))
+                    .foregroundStyle(ClientState.warn.textColor)
+                    .padding(.horizontal, 5)
+                    .frame(minWidth: 18, height: 18)
+                    .background(ClientState.warn.swiftColor.opacity(0.16), in: Capsule())
+                    .accessibilityLabel("\(warnings) 个预警")
+            }
+        case .overview, .settings:
+            EmptyView()
+        }
+    }
+
+    private var serverHealthColor: Color {
+        switch model.overview.bwh?.healthTone {
+        case .success: ClientState.online.swiftColor
+        case .danger: ClientState.off.swiftColor
+        case .warning: ClientState.warn.swiftColor
+        default: Theme.tertiaryText
+        }
     }
 }
 
@@ -277,7 +344,6 @@ private struct RefreshToolbar: ToolbarContent {
                         Image(systemName: "arrow.clockwise")
                     }
                 }
-                .disabled(model.loading)
                 .help("刷新 (⌘R)")
             }
             .padding(.horizontal, 14)

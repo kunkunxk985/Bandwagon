@@ -3,11 +3,29 @@ import SwiftUI
 struct ClientsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var filter: Filter = .all
-    @State private var query = ""
-    @State private var sort: SortMode = .usage
-    @State private var ascending = SortMode.usage.defaultAscending
     @FocusState private var searchFocused: Bool
+    @FocusState private var listFocused: Bool
+
+    private var filter: Filter {
+        get { Filter(rawValue: model.clientListFilter) ?? .all }
+        nonmutating set { model.clientListFilter = newValue.rawValue }
+    }
+    private var query: String {
+        get { model.clientListQuery }
+        nonmutating set { model.clientListQuery = newValue }
+    }
+    private var sort: SortMode {
+        get { SortMode(rawValue: model.clientListSort) ?? .usage }
+        nonmutating set { model.clientListSort = newValue.rawValue }
+    }
+    private var ascending: Bool {
+        get { model.clientListSortAscending }
+        nonmutating set { model.clientListSortAscending = newValue }
+    }
+    private var filterBinding: Binding<Filter> { Binding(get: { filter }, set: { filter = $0 }) }
+    private var queryBinding: Binding<String> { Binding(get: { query }, set: { query = $0 }) }
+    private var sortBinding: Binding<SortMode> { Binding(get: { sort }, set: { sort = $0 }) }
+    private var ascendingBinding: Binding<Bool> { Binding(get: { ascending }, set: { ascending = $0 }) }
     @Binding var selectedTab: ContentView.Tab
 
     enum Filter: String, CaseIterable {
@@ -44,6 +62,32 @@ struct ClientsView: View {
             }
         }
         .navigationTitle("客户端")
+        .focusable()
+        .focused($listFocused)
+        .onChange(of: selectedTab.wrappedValue) { _, tab in
+            if tab == .clients, !searchFocused { listFocused = true }
+        }
+        .onKeyPress(.upArrow) {
+            moveSelection(-1)
+            return .handled
+        }
+        .onKeyPress(.downArrow) {
+            moveSelection(1)
+            return .handled
+        }
+    }
+
+    /// ↑↓ walks the visible rows and opens each one in the inspector.
+    private func moveSelection(_ delta: Int) {
+        let visible = visibleClients
+        guard !visible.isEmpty else { return }
+        let next: Int
+        if let current = visible.firstIndex(where: { $0.id == model.inspectedClientID }) {
+            next = min(max(0, current + delta), visible.count - 1)
+        } else {
+            next = delta < 0 ? visible.count - 1 : 0
+        }
+        model.inspectedClientID = visible[next].id
     }
 
     private var loadedClients: [Client]? {
@@ -88,7 +132,7 @@ struct ClientsView: View {
             }
 
             HStack(spacing: 12) {
-                Picker("筛选", selection: $filter) {
+                Picker("筛选", selection: filterBinding) {
                     ForEach(Filter.allCases, id: \.self) { item in
                         Text(item.rawValue).tag(item)
                     }
@@ -105,7 +149,7 @@ struct ClientsView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    TextField("搜索名称或邮箱", text: $query)
+                    TextField("搜索名称或邮箱", text: queryBinding)
                         .textFieldStyle(.plain)
                         .font(Theme.ui(12.5))
                         .focused($searchFocused)
@@ -147,6 +191,9 @@ struct ClientsView: View {
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: searchFocused)
+                .onChange(of: searchFocused) { _, focused in
+                    model.searchFieldFocused = focused
+                }
             }
         }
         .padding(.horizontal, Theme.pagePadding)
@@ -207,7 +254,7 @@ struct ClientsView: View {
                                 ClientRow(client: client)
                             }
                         } header: {
-                            ClientTableHeader(sort: $sort, ascending: $ascending)
+                            ClientTableHeader(sort: sortBinding, ascending: ascendingBinding)
                         }
                     }
                 }
@@ -413,105 +460,148 @@ struct ClientRow: View {
     @State private var copyHovered = false
     @FocusState private var copyFocused: Bool
 
+    private var isSelected: Bool { model.inspectedClientID == client.id }
+
+    private var quotaExhausted: Bool {
+        guard let total = client.total, total > 0 else { return false }
+        return (client.used ?? 0) >= total
+    }
+
     var body: some View {
-        // A real button, not a tap gesture: the row is keyboard-focusable
-        // and activatable, and VoiceOver reads it as one action (F6).
-        // The copy button inside keeps its own action.
-        Button {
-            model.inspectedClientID = client.id
-        } label: {
-            ClientColumnLayout {
-                // Status leads the row, dot and word together, so who is online reads
-                // down one column beside the names.
-                StatusPill(title: client.state.title, tone: client.state.pillTone, size: ClientRowTypography.size)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-
-                // No initial avatar: a grey circle holding "杜" twice and "C" once
-                // said nothing the name beside it didn't.
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(client.name)
-                        .font(Theme.ui(ClientRowTypography.size, weight: .medium))
-                        .lineLimit(1)
-                    if let email = client.email, !email.isEmpty, email != client.name {
-                        Text(email)
-                            .font(Theme.ui(11.5))
-                            .foregroundStyle(Theme.secondaryText)
-                            .lineLimit(1)
-                    }
-                }
+        // Copy sits in its own column, above a full-row button. The other
+        // columns ignore hits so they fall through to that button, and a
+        // click on copy cannot also open the inspector.
+        ClientColumnLayout {
+            StatusPill(title: client.state.title, tone: client.state.pillTone, size: ClientRowTypography.size)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .allowsHitTesting(false)
 
-                Text(client.lastOnlineRelativeText())
-                    .font(Theme.figure(ClientRowTypography.size, weight: .medium))
-                    .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.textColor) : AnyShapeStyle(Theme.tertiaryText))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(client.name)
+                    .font(Theme.ui(ClientRowTypography.size, weight: .medium))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .help("上次在线 \(client.lastOnlineText())")
-                    .accessibilityLabel("上次在线 \(client.lastOnlineText())")
-
-                usageLine
-
-                QuotaCell(client: client)
-                    .frame(width: CGFloat(ClientColumnShare.quotaFigureWidth), alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .help("配额上限")
-
-                Button {
-                    let text = client.email ?? client.name
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(text, forType: .string)
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                        copied = false
-                    }
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
-                        .contentTransition(.symbolEffect(.replace))
-                        .frame(width: CGFloat(ClientColumnShare.copy.minimum), height: 28)
-                        .background(
-                            copyHovered ? Theme.rowHover : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
+                if let email = client.email, !email.isEmpty, email != client.name {
+                    Text(email)
+                        .font(Theme.ui(11.5))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
                 }
-                .buttonStyle(.plain)
-                .help(copied ? "已复制" : "复制邮箱")
-                // Every row carries the same icon, so VoiceOver announced nineteen
-                // identical "拷贝" buttons. Name the client in the label.
-                .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
-                // Focus keeps the button visible: hover alone hides it from
-                // keyboard users, whose focus ring vanished with the button.
-                .focused($copyFocused)
-                .onHover { copyHovered = $0 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
-                .opacity(hovered || copied || copyFocused ? 1 : 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, ClientColumns.inset)
-            .padding(.vertical, 8)
-            .frame(minHeight: Theme.clientTableRowHeight)
-            .background(hovered ? Theme.rowHover : Color.clear)
-            .contentShape(Rectangle())
+            .allowsHitTesting(false)
+
+            Text(client.lastOnlineRelativeText())
+                .font(Theme.figure(ClientRowTypography.size, weight: .medium))
+                .foregroundStyle(client.isConnected ? AnyShapeStyle(ClientState.online.textColor) : AnyShapeStyle(Theme.tertiaryText))
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help("上次在线 \(client.lastOnlineText())")
+                .accessibilityLabel("上次在线 \(client.lastOnlineText())")
+                .allowsHitTesting(false)
+
+            usageLine
+                .allowsHitTesting(false)
+
+            QuotaCell(client: client)
+                .frame(width: CGFloat(ClientColumnShare.quotaFigureWidth), alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help("配额上限")
+                .allowsHitTesting(false)
+
+            Button {
+                let text = client.email ?? client.name
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                copied = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    copied = false
+                }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: CGFloat(ClientColumnShare.copy.minimum), height: 28)
+                    .background(
+                        copyHovered ? Theme.rowHover : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(copied ? "已复制" : "复制邮箱")
+            .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
+            .focused($copyFocused)
+            .onHover { copyHovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
+            .opacity(hovered || copied || copyFocused ? 1 : 0)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, ClientColumns.inset)
+        .padding(.vertical, 8)
+        .frame(minHeight: Theme.clientTableRowHeight)
+        .background(rowFill)
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Theme.focusRing, lineWidth: 2)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+            }
+        }
+        .background {
+            Button {
+                model.inspectedClientID = client.id
+            } label: {
+                Color.clear
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("查看 \(client.name) 的详情")
+        }
+        .opacity(client.isDeactivated ? 0.55 : 1)
+        .contentShape(Rectangle())
         .onHover { hovering in
             hovered = hovering
         }
         .help("查看详情与管理")
     }
 
+    private var rowFill: Color {
+        if isSelected { return Theme.sidebarSelection }
+        return hovered ? Theme.rowHover : Color.clear
+    }
+
     private var usageLine: some View {
-        Text(ByteFormat.string(client.used))
-            .font(Theme.figure(ClientRowTypography.size, weight: .medium))
-            .lineLimit(1)
-            .minimumScaleFactor(0.7)
-            .padding(.trailing, CGFloat(ClientColumnShare.usageQuotaPadding))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel("已用 \(ByteFormat.string(client.used))")
+        VStack(alignment: .leading, spacing: 4) {
+            Text(ByteFormat.string(client.used))
+                .font(Theme.figure(ClientRowTypography.size, weight: quotaExhausted ? .semibold : .medium))
+                .foregroundStyle(quotaExhausted ? ClientState.off.textColor : Color.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Capsule()
+                .fill(Theme.fill)
+                .frame(height: 3)
+                .overlay(alignment: .leading) {
+                    GeometryReader { proxy in
+                        Capsule()
+                            .fill(quotaExhausted ? ClientState.off.swiftColor : Theme.accent.opacity(0.9))
+                            .frame(width: max(3, proxy.size.width * usageShare))
+                    }
+                }
+        }
+        .padding(.trailing, CGFloat(ClientColumnShare.usageQuotaPadding))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityLabel("已用 \(ByteFormat.string(client.used))")
+    }
+
+    /// Share of this client's usage against the busiest client in the list,
+    /// so the thin bar compares people rather than repeating the quota meter.
+    private var usageShare: Double {
+        let peak = model.overview.xui?.clients?.compactMap(\.used).max() ?? 0
+        guard peak > 0, let used = client.used else { return 0 }
+        return min(1, Double(used) / Double(peak))
     }
 }
 

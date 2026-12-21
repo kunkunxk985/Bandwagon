@@ -476,6 +476,7 @@ struct RingMeter: View {
     var size: CGFloat = 104
     var lineWidth: CGFloat = 8
     var labelSize: CGFloat = 21
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -491,6 +492,8 @@ struct RingMeter: View {
             // 13pt label.
             Text(label)
                 .font(labelSize >= 20 ? Theme.number(labelSize) : Theme.figure(labelSize))
+                .contentTransition(reduceMotion ? .identity : .numericText())
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: label)
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)

@@ -61,15 +61,13 @@ enum DevSnapshot {
                 .write(to: directory.appendingPathComponent("menubar.png"))
         }
 
-        // The detail sheet for the busiest client, once its subscription link has
-        // had time to load.
+        // The inspector for the busiest client, once its subscription link has
+        // had time to load. It lives in the main window, not a sheet.
         if let client = model.overview.xui?.clients?.first {
             select(.clients)
             model.inspectedClientID = client.id
             try? await Task.sleep(for: .seconds(4))
-            if let sheet = NSApp.windows.first(where: { $0.isSheet && $0.isVisible }) {
-                capture(window: sheet, to: directory.appendingPathComponent("client-sheet.png"))
-            }
+            capture(to: directory.appendingPathComponent("client-inspector.png"))
             model.inspectedClientID = nil
         }
         NSApp.terminate(nil)
