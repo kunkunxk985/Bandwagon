@@ -50,7 +50,7 @@ struct TrafficHistoryChart: View {
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            .frame(width: 300)
+            .frame(width: 300, height: Theme.controlHeight)
         }
     }
 
@@ -106,7 +106,7 @@ struct TrafficHistoryChart: View {
     @ViewBuilder
     private var focusRow: some View {
         if let bucket = focusedBucket {
-            FocusCard(bucket: bucket, range: range)
+            FocusCard(bucket: bucket, range: range, isHovering: hoveredDate != nil)
         }
     }
 
@@ -162,8 +162,22 @@ struct TrafficHistoryChart: View {
                         x: .value("时间", bucket.date),
                         y: .value("下载", Double(bucket.inbound))
                     )
+                    .symbolSize(96)
+                    .foregroundStyle(Theme.series2.opacity(0.22))
+
+                    PointMark(
+                        x: .value("时间", bucket.date),
+                        y: .value("下载", Double(bucket.inbound))
+                    )
                     .symbolSize(36)
                     .foregroundStyle(Theme.series2)
+
+                    PointMark(
+                        x: .value("时间", bucket.date),
+                        y: .value("上传", Double(bucket.outbound))
+                    )
+                    .symbolSize(96)
+                    .foregroundStyle(Theme.accent.opacity(0.22))
 
                     PointMark(
                         x: .value("时间", bucket.date),
@@ -258,7 +272,6 @@ struct TrafficHistoryChart: View {
         return "\(span)流量趋势，下载共 \(TrafficChartData.valueLabel(summary.inboundTotal))，上传共 \(TrafficChartData.valueLabel(summary.outboundTotal))，\(averageTitle) \(TrafficChartData.valueLabel(perBucketAverage))"
     }
 
-
     private func axisDate(_ date: Date) -> String {
         switch range {
         case .day:
@@ -333,6 +346,7 @@ struct TrafficHistoryChart: View {
 private struct FocusCard: View {
     let bucket: TrafficBucket
     let range: TrafficRange
+    var isHovering: Bool = false
 
     private var title: String {
         switch range {
@@ -354,6 +368,11 @@ private struct FocusCard: View {
         }
     }
 
+    private var combinedBytes: Int {
+        let (sum, overflow) = bucket.inbound.addingReportingOverflow(bucket.outbound)
+        return overflow ? Int.max : sum
+    }
+
     var body: some View {
         HStack(spacing: 18) {
             HStack(spacing: 8) {
@@ -362,6 +381,14 @@ private struct FocusCard: View {
                     .foregroundStyle(Theme.secondaryText)
                 Text(detail)
                     .font(Theme.figure(13, weight: .semibold))
+                if isHovering {
+                    Text("悬停")
+                        .font(Theme.ui(11, weight: .medium))
+                        .foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Theme.sidebarSelection, in: Capsule())
+                }
             }
             Spacer()
             TrafficLegendValue(
@@ -375,6 +402,13 @@ private struct FocusCard: View {
                 color: Theme.accent,
                 dashed: true
             )
+            HStack(spacing: 6) {
+                Text("合计")
+                    .font(Theme.label)
+                    .foregroundStyle(Theme.secondaryText)
+                Text(TrafficChartData.valueLabel(combinedBytes))
+                    .font(Theme.figure(13))
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

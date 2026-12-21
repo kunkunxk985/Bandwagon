@@ -11,12 +11,20 @@ struct MiniTrafficCard: View {
     /// Measured height of the plot area. The bars scale to whatever the card was
     /// stretched to, so extra row height becomes a taller chart rather than padding.
     @State private var plotHeight: CGFloat = 116
+    /// Hovered day bucket for instant per-day inspection right on the overview card.
+    @State private var hoveredDay: Date?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var buckets: [DailyBucket] {
         sampleCache.buckets(for: points, range: .week).compactMap { bucket in
             guard case .day(let day) = bucket else { return nil }
             return day
         }
+    }
+
+    private var hoveredBucket: DailyBucket? {
+        guard let hoveredDay else { return nil }
+        return buckets.first { Calendar.current.isDate($0.day, inSameDayAs: hoveredDay) }
     }
 
     private var inboundTotal: Int {
@@ -70,8 +78,16 @@ struct MiniTrafficCard: View {
                 }
             }
             HStack(spacing: 18) {
-                legend("下载", value: inboundTotal, color: Theme.series2)
-                legend("上传", value: outboundTotal, color: Theme.accent, dashed: true)
+                if let bucket = hoveredBucket {
+                    Text(dayLabel(bucket.day))
+                        .font(Theme.ui(12, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                    legend("下载", value: bucket.inbound, color: Theme.series2)
+                    legend("上传", value: bucket.outbound, color: Theme.accent, dashed: true)
+                } else {
+                    legend("下载", value: inboundTotal, color: Theme.series2)
+                    legend("上传", value: outboundTotal, color: Theme.accent, dashed: true)
+                }
                 Spacer(minLength: 0)
             }
         }
@@ -116,11 +132,29 @@ struct MiniTrafficCard: View {
                         .offset(y: -plotHeight / 2)
                     HStack(alignment: .bottom, spacing: 8) {
                         ForEach(buckets) { bucket in
+                            let isHovered = hoveredBucket?.id == bucket.id
                             HStack(alignment: .bottom, spacing: 4) {
                                 bar(height: barHeight(bucket.inbound), color: Theme.series2, highlighted: isToday(bucket.day))
                                 bar(height: barHeight(bucket.outbound), color: Theme.accent, highlighted: isToday(bucket.day))
                             }
-                            .frame(maxWidth: .infinity, alignment: .center)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .padding(.horizontal, 2)
+                            .background(
+                                isHovered ? Theme.rowHover : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            )
+                            .contentShape(Rectangle())
+                            .onHover { hovering in
+                                if hovering {
+                                    hoveredDay = bucket.day
+                                } else if hoveredDay == bucket.day {
+                                    hoveredDay = nil
+                                }
+                            }
+                            .onTapGesture {
+                                onOpen?()
+                            }
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.10), value: isHovered)
                             .accessibilityElement(children: .combine)
                             .accessibilityLabel("\(dayLabel(bucket.day))，下载 \(TrafficChartData.valueLabel(bucket.inbound))，上传 \(TrafficChartData.valueLabel(bucket.outbound))")
                         }
@@ -136,9 +170,14 @@ struct MiniTrafficCard: View {
                 // again would announce every date twice.
                 HStack(spacing: 6) {
                     ForEach(buckets) { bucket in
+                        let active = hoveredBucket?.id == bucket.id || isToday(bucket.day)
                         Text(dayLabel(bucket.day))
-                            .font(Theme.ui(11, weight: isToday(bucket.day) ? .semibold : .medium))
-                            .foregroundStyle(isToday(bucket.day) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Theme.secondaryText))
+                            .font(Theme.ui(11, weight: active ? .semibold : .medium))
+                            .foregroundStyle(
+                                hoveredBucket?.id == bucket.id
+                                    ? AnyShapeStyle(Theme.accent)
+                                    : (isToday(bucket.day) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Theme.secondaryText))
+                            )
                             .monospacedDigit()
                             .frame(maxWidth: .infinity)
                     }
@@ -175,7 +214,12 @@ struct MiniTrafficCard: View {
 
     private var footer: some View {
         HStack(spacing: 18) {
-            if let peakDay {
+            if let bucket = hoveredBucket {
+                stat(
+                    title: "\(dayLabel(bucket.day))合计",
+                    value: TrafficChartData.valueLabel(saturatingAdd(bucket.inbound, bucket.outbound))
+                )
+            } else if let peakDay {
                 stat(
                     title: "峰值日 \(dayLabel(peakDay.day))",
                     value: TrafficChartData.valueLabel(saturatingAdd(peakDay.inbound, peakDay.outbound))

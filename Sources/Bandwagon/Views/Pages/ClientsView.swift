@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct ClientsView: View {
@@ -67,6 +68,9 @@ struct ClientsView: View {
         .onChange(of: selectedTab) { _, tab in
             if tab == .clients, !searchFocused { listFocused = true }
         }
+        .onChange(of: model.focusClientSearchCount) { _, _ in
+            searchFocused = true
+        }
         .onKeyPress(.upArrow) {
             moveSelection(-1)
             return .handled
@@ -106,23 +110,31 @@ struct ClientsView: View {
             if client.isWarned { warnCount += 1 }
             if client.isConnected { onlineCount += 1 }
         }
+        let filteredCount = visibleClients.count
+        let isFiltered = filter != .all || !query.isEmpty
         return VStack(alignment: .leading, spacing: Theme.gap) {
             Panel(padding: 20) {
                 HStack(spacing: 20) {
-                    SummaryTile(title: "客户端", value: "\(clients.count)")
+                    filterableTile(target: .all) {
+                        SummaryTile(title: "客户端", value: "\(clients.count)")
+                    }
                     StatDivider(height: 40)
-                    SummaryTile(
-                        dotColor: ClientState.online.swiftColor,
-                        title: "在线",
-                        value: model.overview.xui?.onlineUnknown == true ? "未知" : "\(onlineCount)"
-                    )
+                    filterableTile(target: .online) {
+                        SummaryTile(
+                            dotColor: ClientState.online.swiftColor,
+                            title: "在线",
+                            value: model.overview.xui?.onlineUnknown == true ? "未知" : "\(onlineCount)"
+                        )
+                    }
                     StatDivider(height: 40)
-                    SummaryTile(
-                        dotColor: warnCount > 0 ? ClientState.warn.swiftColor : nil,
-                        title: "预警",
-                        value: "\(warnCount)",
-                        valueColor: warnCount > 0 ? ClientState.warn.textColor : .primary
-                    )
+                    filterableTile(target: .warn) {
+                        SummaryTile(
+                            dotColor: warnCount > 0 ? ClientState.warn.swiftColor : nil,
+                            title: "预警",
+                            value: "\(warnCount)",
+                            valueColor: warnCount > 0 ? ClientState.warn.textColor : .primary
+                        )
+                    }
                     StatDivider(height: 40)
                     // Sum of the clients' counters, not the cycle
                     // total on the overview hero — the bare 总用量
@@ -141,6 +153,19 @@ struct ClientsView: View {
                 .pickerStyle(.segmented)
                 .frame(width: 288, height: Theme.controlHeight)
 
+                if isFiltered {
+                    HStack(spacing: 6) {
+                        Text("\(filteredCount) / \(clients.count)")
+                            .font(Theme.figure(12, weight: .medium))
+                            .foregroundStyle(Theme.secondaryText)
+                        Button("重置") {
+                            filter = .all
+                            query = ""
+                        }
+                        .buttonStyle(TextActionButtonStyle())
+                    }
+                }
+
                 Spacer(minLength: 12)
 
                 // M-tier field (Batch I): 32pt tall on the control
@@ -149,13 +174,18 @@ struct ClientsView: View {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    TextField("搜索名称或邮箱", text: queryBinding)
+                    TextField("搜索名称或邮箱 (⌘F)", text: queryBinding)
                         .textFieldStyle(.plain)
                         .font(Theme.ui(12.5))
                         .focused($searchFocused)
                         .onKeyPress(.escape) {
                             if !query.isEmpty {
                                 query = ""
+                                return .handled
+                            }
+                            if searchFocused {
+                                searchFocused = false
+                                listFocused = true
                                 return .handled
                             }
                             return .ignored
@@ -198,6 +228,29 @@ struct ClientsView: View {
         }
         .padding(.horizontal, Theme.pagePadding)
         .padding(.bottom, Theme.gap)
+    }
+
+    private func filterableTile<Content: View>(target: Filter, @ViewBuilder content: () -> Content) -> some View {
+        let active = filter == target && target != .all
+        return Button {
+            if filter == target {
+                filter = .all
+            } else {
+                filter = target
+            }
+        } label: {
+            content()
+                .overlay(alignment: .bottomLeading) {
+                    if active {
+                        Capsule()
+                            .fill(Theme.accent)
+                            .frame(width: 24, height: 2.5)
+                            .offset(y: 7)
+                    }
+                }
+        }
+        .buttonStyle(HoverWashButtonStyle(horizontalInset: 8, verticalInset: 6, cornerRadius: 8))
+        .help(active ? "取消「\(target.rawValue)」筛选" : "筛选：\(target.rawValue)")
     }
 
     private func totalUsed(_ clients: [Client]) -> Int {
@@ -308,7 +361,9 @@ struct ClientsView: View {
             }
             guard hit else { return false }
             if q.isEmpty { return true }
-            return client.name.lowercased().contains(q) || (client.email?.lowercased().contains(q) ?? false)
+            return client.name.lowercased().contains(q) ||
+                (client.email?.lowercased().contains(q) ?? false) ||
+                (client.inbound?.lowercased().contains(q) ?? false)
         }
         list.sort { lhs, rhs in
             let order = compare(lhs, rhs)
@@ -514,6 +569,7 @@ struct ClientRow: View {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
                 copied = true
+                model.showToast("已复制「\(client.name)」的邮箱")
                 DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                     copied = false
                 }
@@ -552,7 +608,7 @@ struct ClientRow: View {
         }
         .background {
             Button {
-                model.inspectedClientID = client.id
+                model.inspectedClientID = isSelected ? nil : client.id
             } label: {
                 Color.clear
                     .contentShape(Rectangle())
@@ -565,7 +621,28 @@ struct ClientRow: View {
         .onHover { hovering in
             hovered = hovering
         }
-        .help("查看详情与管理")
+        .help("查看详情与管理（右键可快捷复制订阅）")
+        .contextMenu {
+            Button(isSelected ? "收起客户端详情" : "查看客户端详情") {
+                model.inspectedClientID = isSelected ? nil : client.id
+            }
+            if client.subId?.isEmpty == false {
+                Divider()
+                Button("复制通用订阅链接") {
+                    Task { await model.copyClientSubscription(client, format: .standard) }
+                }
+                Button("复制 Clash 订阅链接") {
+                    Task { await model.copyClientSubscription(client, format: .clash) }
+                }
+            }
+            Divider()
+            Button("复制邮箱") {
+                let text = client.email ?? client.name
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                model.showToast("已复制「\(client.name)」的邮箱")
+            }
+        }
     }
 
     private var rowFill: Color {

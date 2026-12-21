@@ -82,6 +82,16 @@ struct BandwagonApp: App {
             CommandGroup(after: .toolbar) {
                 Button("刷新") { Task { await model.load() } }
                     .keyboardShortcut("r", modifiers: .command)
+                Button("快速跳转…") { model.showQuickSwitcher.toggle() }
+                    .keyboardShortcut("k", modifiers: .command)
+                    .disabled(selectedTab == nil)
+                Button("查找客户端…") {
+                    selectedTab = .clients
+                    model.showQuickSwitcher = false
+                    model.focusClientSearchCount += 1
+                }
+                .keyboardShortcut("f", modifiers: .command)
+                .disabled(selectedTab == nil)
                 // ⌘C copies the subscription only when a client is open and no
                 // text field owns the selection. Disabled, the shortcut falls
                 // through to the field.
