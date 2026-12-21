@@ -621,13 +621,13 @@ struct ClientDetailSheet: View {
             message: "它可能已被删除。",
             icon: "person.2.slash",
             tint: .secondary,
-            action: { dismiss() },
+            action: { close() },
             actionTitle: "完成"
         )
         // The old bare button answered Return; keep Enter dismissing the
         // sheet now that the action lives inside the status card.
         .onKeyPress(.return) {
-            dismiss()
+            close()
             return .handled
         }
     }
