@@ -64,7 +64,7 @@ struct ClientsView: View {
         .navigationTitle("客户端")
         .focusable()
         .focused($listFocused)
-        .onChange(of: selectedTab.wrappedValue) { _, tab in
+        .onChange(of: selectedTab) { _, tab in
             if tab == .clients, !searchFocused { listFocused = true }
         }
         .onKeyPress(.upArrow) {
