@@ -7,6 +7,11 @@ private struct SelectedTabKey: FocusedValueKey {
     typealias Value = Binding<ContentView.Tab>
 }
 
+/// Sidebar expand/collapse state published by `ContentView` for the 显示 menu.
+private struct SidebarExpandedKey: FocusedValueKey {
+    typealias Value = Binding<Bool>
+}
+
 /// Settings' save action, published by `SettingsView` while it is on
 /// screen, so ⌘S lives in the File menu instead of a hidden button.
 /// `isEnabled` mirrors the unsaved-changes state.
@@ -25,6 +30,11 @@ extension FocusedValues {
         set { self[SelectedTabKey.self] = newValue }
     }
 
+    var sidebarExpanded: Binding<Bool>? {
+        get { self[SidebarExpandedKey.self] }
+        set { self[SidebarExpandedKey.self] = newValue }
+    }
+
     var settingsSave: SettingsSaveCommand? {
         get { self[SettingsSaveKey.self] }
         set { self[SettingsSaveKey.self] = newValue }
@@ -39,6 +49,7 @@ struct BandwagonApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(MenuBarPreference.key) private var showMenuBar = true
     @FocusedBinding(\.selectedTab) private var selectedTab
+    @FocusedBinding(\.sidebarExpanded) private var sidebarExpanded
     @FocusedValue(\.settingsSave) private var settingsSave
 
     init() {
@@ -71,7 +82,7 @@ struct BandwagonApp: App {
         }
         .defaultSize(width: 1240, height: 800)
         .windowResizability(.contentMinSize)
-        .windowStyle(.titleBar)
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {}
             CommandGroup(after: .saveItem) {
@@ -100,6 +111,12 @@ struct BandwagonApp: App {
                     .disabled(model.inspectedClientID == nil || model.suppressesSubscriptionCopy)
             }
             CommandMenu("显示") {
+                Button(sidebarExpanded == false ? "显示侧边栏" : "收起侧边栏") {
+                    sidebarExpanded?.toggle()
+                }
+                .keyboardShortcut("s", modifiers: [.command, .control])
+                .disabled(sidebarExpanded == nil)
+                Divider()
                 pageButton(.overview, shortcut: "1")
                 pageButton(.vps, shortcut: "2")
                 pageButton(.clients, shortcut: "3")

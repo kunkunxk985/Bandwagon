@@ -268,6 +268,7 @@ struct ClientDetailSheet: View {
                     .contentShape(Circle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .onHover { closeHovered = $0 }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: closeHovered)
             .help("关闭详情 (Esc)")
@@ -507,6 +508,7 @@ struct ClientDetailSheet: View {
                         HStack(spacing: 8) {
                             TextField("配额", value: $form.quotaGB, format: .number.precision(.fractionLength(0...2)), prompt: Text(""))
                                 .textFieldStyle(.plain)
+                                .focusEffectDisabled()
                                 .font(Theme.figure(13, weight: .medium))
                                 .focused($quotaFocused)
                                 .padding(.horizontal, 11)
@@ -518,24 +520,14 @@ struct ClientDetailSheet: View {
                                 .overlay(
                                     RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
                                         .strokeBorder(
-                                            quotaFocused ? Theme.accent.opacity(0.55) : Theme.controlBorder,
-                                            lineWidth: 1
+                                            quotaFocused ? Theme.focusRing : Theme.controlBorder,
+                                            lineWidth: quotaFocused ? 1.5 : 1
                                         )
                                 )
                                 .overlay(
                                     RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
                                         .strokeBorder(Theme.controlHighlight, lineWidth: 1)
                                 )
-                                .overlay {
-                                    if quotaFocused {
-                                        RoundedRectangle(
-                                            cornerRadius: Theme.fieldRadius + 2,
-                                            style: .continuous
-                                        )
-                                        .strokeBorder(Theme.focusRing, lineWidth: 2)
-                                        .padding(-3)
-                                    }
-                                }
                                 .shadow(color: Theme.controlShadow, radius: 2, y: 1)
                                 .opacity(form.unlimited ? 0.55 : 1)
                                 .disabled(form.unlimited)
@@ -632,6 +624,7 @@ struct ClientDetailSheet: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
     }
 
     /// Renews from the client's existing future expiry date when valid, or from today otherwise.

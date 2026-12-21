@@ -3,6 +3,7 @@ import SwiftUI
 struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("BandwagonSidebarExpanded") private var isSidebarExpanded = true
     @State private var tab: Tab = .overview
     @State private var detailWidth: CGFloat = 1032
 
@@ -21,9 +22,9 @@ struct ContentView: View {
 
         var icon: String {
             switch self {
-            case .overview: "square.grid.2x2"
+            case .overview: "house"
             case .vps: "server.rack"
-            case .clients: "person.2"
+            case .clients: "laptopcomputer"
             case .settings: "gearshape"
             }
         }
@@ -40,7 +41,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            splitView
+            shellLayout
             if model.showQuickSwitcher {
                 QuickSwitcherView(selectedTab: $tab)
                     .environment(model)
@@ -56,125 +57,198 @@ struct ContentView: View {
         }
     }
 
-    private var splitView: some View {
-        NavigationSplitView {
-            sidebar
-        } detail: {
-            VStack(spacing: 0) {
-                ZStack(alignment: .trailing) {
-                    HStack(spacing: 0) {
-                        ZStack {
-                            pageBackground
-                            // Pages stay mounted. A switch destroyed ClientsView and
-                            // threw away the search the user had just typed.
-                            residentPage(.overview) { OverviewView(selectedTab: $tab) }
-                            residentPage(.vps) { VPSView(selectedTab: $tab) }
-                            residentPage(.clients) { ClientsView(selectedTab: $tab) }
-                            residentPage(.settings) { SettingsView() }
-                        }
-                        if docksInspectorInline, let id = model.inspectedClientID {
-                            Rectangle()
-                                .fill(Theme.hairline)
-                                .frame(width: 1)
-                            ClientDetailSheet(clientID: id)
-                                .environment(model)
-                                .frame(width: Theme.inspectorWidth)
-                                .background(Theme.elevated)
-                                .transition(.move(edge: .trailing).combined(with: .opacity))
-                        }
-                    }
+    private var shellLayout: some View {
+        HStack(spacing: 0) {
+            if isSidebarExpanded {
+                sidebar
+                    .frame(width: Theme.sidebarWidth)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .move(edge: .leading).combined(with: .opacity)
+                    )
 
-                    // On narrower windows, float the inspector over the trailing edge
-                    // instead of crushing the six-column client table below readable width.
-                    if !docksInspectorInline, let id = model.inspectedClientID {
-                        Color.primary.opacity(0.10)
-                            .ignoresSafeArea()
-                            .contentShape(Rectangle())
-                            .onTapGesture {
-                                model.inspectedClientID = nil
-                            }
-                            .transition(.opacity)
+                Rectangle()
+                    .fill(Theme.hairline)
+                    .frame(width: 1)
+                    .ignoresSafeArea()
+            }
 
-                        HStack(spacing: 0) {
-                            Rectangle()
-                                .fill(Theme.border)
-                                .frame(width: 1)
-                            ClientDetailSheet(clientID: id)
-                                .environment(model)
-                                .frame(width: min(Theme.inspectorWidth, max(320, detailWidth - 48)))
-                                .background(Theme.elevated)
-                        }
-                        .shadow(color: Theme.panelShadowAmbient, radius: 22, x: -6, y: 0)
-                        .transition(.move(edge: .trailing).combined(with: .opacity))
-                    }
-                }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
-                .animation(
-                    reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88),
-                    value: model.inspectedClientID != nil
-                )
-                // The status bar lives under the content only: the sidebar runs
-                // full height to the window bottom, so no seam sits beneath it.
-                ShellStatusBar()
-            }
-            // No painted toolbar background: the system material is left in place so the
-            // window buttons sit on the sidebar's surface. Painting the canvas colour
-            // here produced an opaque strip across the top with a hard seam where the
-            // sidebar started, and left the buttons on flat colour instead of material.
-            // The capsules themselves are pinned in RefreshToolbar; they are AppKit and
-            // do not follow preferredColorScheme.
-            .toolbar(removing: .title)
-            .toolbar {
-                RefreshToolbar(model: model)
-            }
+            mainCanvas
         }
-        .navigationSplitViewStyle(.balanced)
+        .ignoresSafeArea(.container, edges: .top)
         .background(WindowChrome())
-        // Publish the page selection for the 显示 menu (⌘1/2/3/⌘, live
-        // there now, not in zero-size hidden buttons — Batch H).
         .focusedSceneValue(\.selectedTab, $tab)
+        .focusedSceneValue(\.sidebarExpanded, $isSidebarExpanded)
         .task {
             if DevSnapshot.directory != nil {
                 await DevSnapshot.run(model: model) { tab = $0 }
             }
         }
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.90),
+            value: isSidebarExpanded
+        )
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.16), value: tab)
     }
 
-    static func updatedLabel(_ timestamp: Double, now: Date) -> String {
+    private var mainCanvas: some View {
+        ZStack(alignment: .trailing) {
+            HStack(spacing: 0) {
+                ZStack {
+                    pageBackground
+                    // Pages stay mounted so switching back preserves ClientsView filter/search.
+                    residentPage(.overview) { OverviewView(selectedTab: $tab) }
+                    residentPage(.vps) { VPSView(selectedTab: $tab) }
+                    residentPage(.clients) { ClientsView(selectedTab: $tab) }
+                    residentPage(.settings) { SettingsView() }
+                }
+                if docksInspectorInline, let id = model.inspectedClientID {
+                    Rectangle()
+                        .fill(Theme.hairline)
+                        .frame(width: 1)
+                        .ignoresSafeArea()
+                    ClientDetailSheet(clientID: id)
+                        .environment(model)
+                        .frame(width: Theme.inspectorWidth)
+                        .background(Theme.elevated)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+
+            if !docksInspectorInline, let id = model.inspectedClientID {
+                Color.primary.opacity(0.10)
+                    .ignoresSafeArea()
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        model.inspectedClientID = nil
+                    }
+                    .transition(.opacity)
+
+                HStack(spacing: 0) {
+                    Rectangle()
+                        .fill(Theme.border)
+                        .frame(width: 1)
+                    ClientDetailSheet(clientID: id)
+                        .environment(model)
+                        .frame(width: min(Theme.inspectorWidth, max(320, detailWidth - 48)))
+                        .background(Theme.elevated)
+                }
+                .shadow(color: Theme.panelShadowAmbient, radius: 22, x: -6, y: 0)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
+            }
+        }
+        // Collapsed state: lightweight circular sidebar expand icon right beside the traffic lights.
+        .overlay(alignment: .topLeading) {
+            if !isSidebarExpanded {
+                SidebarChromeIconButton(
+                    systemName: "sidebar.left",
+                    helpText: "展开侧边栏 (⌃⌘S)",
+                    circular: true
+                ) {
+                    isSidebarExpanded = true
+                }
+                .padding(.leading, 78)
+                .padding(.top, 7)
+                .transition(.opacity)
+            }
+        }
+        // Top-right floating status & manual refresh capsule (`● 正常 · 刚刚 ↻`).
+        .overlay(alignment: .topTrailing) {
+            CanvasStatusCapsule { destination in
+                tab = destination
+            }
+            .padding(.top, 7)
+            .padding(.trailing, 20)
+        }
+        // Transient 2s toast capsule for clipboard actions only (no permanent bottom bar).
+        .overlay(alignment: .bottom) {
+            if let toast = model.toastMessage {
+                FloatingToastCapsule(message: toast)
+                    .padding(.bottom, 18)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .move(edge: .bottom).combined(with: .opacity)
+                    )
+                    .allowsHitTesting(false)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88),
+            value: model.inspectedClientID != nil
+        )
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.86),
+            value: model.toastMessage
+        )
+    }
+
+    static func shortAgeLabel(_ timestamp: Double, now: Date) -> String {
         let date = Date(timeIntervalSince1970: timestamp)
         let age = now.timeIntervalSince(date)
-        if age < 60 { return "更新于 刚刚" }
-        if age < 3600 { return "更新于 \(Int(age / 60)) 分钟前" }
+        if age < 60 { return "刚刚" }
+        if age < 3600 { return "\(Int(age / 60)) 分钟前" }
         if Calendar.current.isDate(date, inSameDayAs: now) {
-            return "更新于 \(DateFormats.string("HH:mm", date))"
+            return DateFormats.string("HH:mm", date)
         }
-        return "更新于 \(DateFormats.string("M/d HH:mm", date))"
+        return DateFormats.string("M/d HH:mm", date)
     }
+
+    static func updatedLabel(_ timestamp: Double, now: Date) -> String {
+        "更新于 \(shortAgeLabel(timestamp, now: now))"
+    }
+
+    // MARK: - Full-Height Seamless Sidebar
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
+            // Top chrome row: aligns directly on the same line as red/yellow/green traffic lights,
+            // housing the quick-jump search icon and the sidebar collapse button.
+            HStack(spacing: 6) {
+                Color.clear
+                    .frame(width: 68, height: 28)
+                Spacer(minLength: 4)
+                SidebarChromeIconButton(
+                    systemName: "magnifyingglass",
+                    helpText: "快速跳转 (⌘K)",
+                    circular: true
+                ) {
+                    model.showQuickSwitcher = true
+                }
+                SidebarChromeIconButton(
+                    systemName: "sidebar.left",
+                    helpText: "收起侧边栏 (⌃⌘S)",
+                    circular: true
+                ) {
+                    isSidebarExpanded = false
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 7)
+            .padding(.bottom, 12)
+
             HStack(spacing: 9) {
-                BrandMark(size: 26)
+                BrandMark(size: 24)
                 Text("Bandwagon")
                     .font(Theme.ui(14, weight: .semibold))
             }
-            .padding(.horizontal, 18)
-            .padding(.top, 14)
+            .padding(.horizontal, 16)
             .padding(.bottom, 12)
 
             QuickJumpPill {
                 model.showQuickSwitcher = true
             }
-            .padding(.horizontal, 10)
-            .padding(.bottom, 20)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 16)
 
             VStack(spacing: 2) {
                 ForEach(Tab.primary) { item in
                     sidebarItem(item)
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 10)
 
             Spacer()
 
@@ -204,31 +278,19 @@ struct ContentView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .focusEffectDisabled()
                 .padding(.horizontal, 10)
                 .padding(.bottom, 8)
             }
 
-            // Settings is pinned apart from the main navigation: a
-            // hairline and a breath of space say so (Batch I).
-            Rectangle()
-                .fill(Theme.hairline)
-                .frame(height: 1)
-                .padding(.horizontal, 16)
-                .padding(.bottom, 10)
-
             sidebarItem(.settings)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 10)
                 .padding(.bottom, 14)
         }
-        .background {
-            VisualEffectView(material: .sidebar)
-                .ignoresSafeArea()
-        }
-        .navigationSplitViewColumnWidth(min: 196, ideal: 208, max: 224)
+        .frame(maxHeight: .infinity)
+        .background(Theme.sidebarBackdrop.ignoresSafeArea())
     }
 
-    /// Both failures stay visible. `AppModel.error` prefers 3X-UI, which used
-    /// to hide a dead Bandwagon connection behind the panel's message.
     private var serviceNotices: [(title: String, message: String, tab: Tab)] {
         var items: [(title: String, message: String, tab: Tab)] = []
         if let message = model.overview.bwh?.error {
@@ -258,8 +320,66 @@ struct ContentView: View {
     }
 }
 
-/// Discoverable ⌘K search trigger in the sidebar. Uses flexible leading frame
-/// rather than a bare `Spacer()` so sidebar structure checks stay deterministic.
+/// Top-row circular monochrome icon button (sidebar toggle & quick jump trigger).
+private struct SidebarChromeIconButton: View {
+    let systemName: String
+    let helpText: String
+    var circular: Bool = true
+    let action: () -> Void
+
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 12.5, weight: .medium))
+                .foregroundStyle(hovered ? Color.primary : Theme.secondaryText)
+                .frame(width: 28, height: 28)
+                .background(
+                    hovered ? Theme.rowPressed : Theme.fill.opacity(0.65),
+                    in: Circle()
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(Theme.hairline, lineWidth: 1)
+                )
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+        .help(helpText)
+        .accessibilityLabel(helpText)
+    }
+}
+
+/// Ephemeral feedback pill shown only for 2 seconds after clipboard actions.
+private struct FloatingToastCapsule: View {
+    let message: String
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Theme.pillSuccessText)
+            Text(message)
+                .font(Theme.ui(12.5, weight: .medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 14)
+        .frame(height: 34)
+        .background(Theme.elevated, in: Capsule())
+        .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
+        .shadow(color: Theme.panelShadowAmbient, radius: 14, y: 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(message)
+    }
+}
+
+/// Discoverable ⌘K search trigger in the sidebar.
 private struct QuickJumpPill: View {
     let action: () -> Void
     @State private var hovered = false
@@ -269,7 +389,7 @@ private struct QuickJumpPill: View {
         Button(action: action) {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Theme.secondaryText)
                 Text("快速跳转")
                     .font(Theme.ui(12.5))
@@ -278,23 +398,21 @@ private struct QuickJumpPill: View {
                 Text("⌘K")
                     .font(Theme.figure(11, weight: .medium))
                     .foregroundStyle(Theme.tertiaryText)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1.5)
-                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
             }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
+            .padding(.horizontal, 11)
+            .frame(height: 32)
             .background(
-                hovered ? Theme.rowPressed : Theme.fill,
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                hovered ? Theme.rowPressed : Theme.fill.opacity(0.65),
+                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
                     .strokeBorder(Theme.hairline, lineWidth: 1)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .focusEffectDisabled()
         .onHover { hovered = $0 }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
         .help("快速搜索客户端或跳转页面 (⌘K)")
@@ -302,37 +420,39 @@ private struct QuickJumpPill: View {
     }
 }
 
-/// One sidebar destination. Tighter than the old 38pt row (Batch I):
-/// 34pt tall, 13pt label, and a selected fill strong enough to find at
-/// a glance — at accent 12% it dissolved into the sidebar material.
+/// Sidebar navigation row: monochrome SF Symbol + soft neutral grey rounded
+/// capsule fill when selected (zero blue outline, zero blue fill).
 private struct SidebarButton: View {
     @Environment(AppModel.self) private var model
     let item: ContentView.Tab
     @Binding var tab: ContentView.Tab
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var isSelected: Bool { tab == item }
+
     var body: some View {
         Button {
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
                 tab = item
             }
         } label: {
-            HStack(spacing: 9) {
+            HStack(spacing: 10) {
                 Image(systemName: item.icon)
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(tab == item ? Theme.accent : Color.secondary)
-                    .frame(width: 22)
+                    .font(.system(size: 14, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.primary : Theme.secondaryText)
+                    .frame(width: 20)
                 Text(item.title)
-                    .font(Theme.ui(13, weight: tab == item ? .semibold : .medium))
-                    .foregroundStyle(.primary)
+                    .font(Theme.ui(13, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Theme.secondaryText)
                 Spacer(minLength: 4)
                 sidebarBadge
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 11)
             .frame(height: 34)
         }
-        .buttonStyle(SidebarButtonStyle(selected: tab == item))
-        .accessibilityAddTraits(tab == item ? .isSelected : [])
+        .buttonStyle(NeutralSidebarButtonStyle(selected: isSelected))
+        .focusEffectDisabled()
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder
@@ -350,10 +470,11 @@ private struct SidebarButton: View {
             if warnings > 0 {
                 Text("\(warnings)")
                     .font(Theme.figure(11, weight: .semibold))
-                    .foregroundStyle(ClientState.warn.textColor)
-                    .padding(.horizontal, 5)
-                    .frame(minWidth: 18).frame(height: 18)
-                    .background(ClientState.warn.swiftColor.opacity(0.16), in: Capsule())
+                    .foregroundStyle(Theme.secondaryText)
+                    .padding(.horizontal, 5.5)
+                    .frame(minWidth: 18)
+                    .frame(height: 18)
+                    .background(Theme.fill, in: Capsule())
                     .accessibilityLabel("\(warnings) 个预警")
             }
         case .overview, .settings:
@@ -371,18 +492,18 @@ private struct SidebarButton: View {
     }
 }
 
-private struct SidebarButtonStyle: ButtonStyle {
+private struct NeutralSidebarButtonStyle: ButtonStyle {
     var selected: Bool
 
     func makeBody(configuration: Configuration) -> some View {
-        SidebarButtonBody(
+        NeutralSidebarButtonBody(
             label: configuration.label,
             isPressed: configuration.isPressed,
             selected: selected
         )
     }
 
-    private struct SidebarButtonBody<Label: View>: View {
+    private struct NeutralSidebarButtonBody<Label: View>: View {
         let label: Label
         let isPressed: Bool
         var selected: Bool
@@ -393,70 +514,17 @@ private struct SidebarButtonStyle: ButtonStyle {
             let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
             label
                 .background(fill, in: shape)
-                .overlay {
-                    if selected {
-                        shape.strokeBorder(Theme.sidebarHighlight, lineWidth: 1)
-                    }
-                }
                 .contentShape(shape)
                 .scaleEffect(isPressed && !reduceMotion ? 0.99 : 1)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: selected)
                 .onHover { hovered = $0 }
         }
 
         private var fill: Color {
-            if selected { return Theme.sidebarSelection }
-            if isPressed { return Theme.sidebarPressed }
-            return hovered ? Theme.fill : Color.clear
-        }
-    }
-}
-
-/// Freshness label and refresh button, pushed to the trailing edge. With the title
-/// removed the toolbar would otherwise pack them against the sidebar toggle.
-private struct RefreshToolbar: ToolbarContent {
-    let model: AppModel
-
-    var body: some ToolbarContent {
-        ToolbarItem(placement: .automatic) {
-            // The glass capsule the system draws around a toolbar item is sized to its
-            // content, so the breathing room has to come from padding in here — there
-            // is no outer knob for it. Horizontal only: the height was already right,
-            // and padding vertically just made the capsule look puffy.
-            HStack(spacing: 12) {
-                if let fetchedAt = model.overview.fetchedAt {
-                    // Ticks, so the age stays honest while the window sits
-                    // open, and falls back to a date once it is a day old.
-                    TimelineView(.periodic(from: .now, by: 30)) { context in
-                        Text(ContentView.updatedLabel(fetchedAt, now: context.date))
-                            .font(Theme.label)
-                            .foregroundStyle(model.isStale ? ClientState.warn.swiftColor : Theme.secondaryText)
-                            .monospacedDigit()
-                    }
-                }
-                Button {
-                    Task { await model.load() }
-                } label: {
-                    if model.loading {
-                        ProgressView()
-                            .controlSize(.small)
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                }
-                .help("刷新 (⌘R)")
-            }
-            .padding(.horizontal, 14)
-            // Inside the item, so the walk reaches the glass capsule AppKit wraps
-            // around this control. Zero size and no hit testing: it must not change
-            // the capsule or steal the refresh click.
-            .overlay {
-                ToolbarItemAppearance(mode: model.settings.appearance)
-                    .frame(width: 0, height: 0)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
+            if selected { return Theme.sidebarNeutralSelection }
+            if isPressed { return Theme.rowPressed }
+            return hovered ? Theme.sidebarNeutralHover : Color.clear
         }
     }
 }

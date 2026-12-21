@@ -48,10 +48,10 @@ struct QuickSwitcherView: View {
                 model.clientListFilter = "预警"
                 selectedTab = .clients
             },
-            .command(id: "refresh", title: "立即刷新数据", subtitle: "重新同步 Bandwagon 与 3X-UI 面板", icon: "arrow.clockwise", shortcut: "⌘R") {
+            .command(id: "refresh", title: "立即刷新数据", subtitle: "重新同步云端主机与客户端中心", icon: "arrow.clockwise", shortcut: "⌘R") {
                 Task { await model.load() }
             },
-            .command(id: "settings", title: "前往设置", subtitle: "管理面板连接、自动刷新与外观", icon: "gearshape", shortcut: "⌘,") {
+            .command(id: "settings", title: "前往设置", subtitle: "管理服务接入、同步节拍与界面主题", icon: "gearshape", shortcut: "⌘,") {
                 selectedTab = .settings
             },
         ]
@@ -148,6 +148,7 @@ struct QuickSwitcherView: View {
                 .foregroundStyle(Theme.accent)
             TextField("搜索客户端、状态（在线 / 预警）或跳转页面…", text: $query)
                 .textFieldStyle(.plain)
+                .focusEffectDisabled()
                 .font(Theme.ui(14))
                 .focused($fieldFocused)
             if !query.isEmpty {
@@ -161,6 +162,7 @@ struct QuickSwitcherView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .focusEffectDisabled()
                 .accessibilityLabel("清空关键词")
             }
             Text("ESC")
@@ -264,6 +266,7 @@ struct QuickSwitcherView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
 
             if case .client(let client) = item, client.subId?.isEmpty == false {
                 let isCopied = copiedID == client.id
@@ -284,6 +287,7 @@ struct QuickSwitcherView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .focusEffectDisabled()
                 .help("复制 \(client.name) 的订阅链接")
                 .accessibilityLabel("复制 \(client.name) 的订阅链接")
             }

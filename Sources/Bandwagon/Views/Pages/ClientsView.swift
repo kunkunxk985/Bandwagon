@@ -64,6 +64,7 @@ struct ClientsView: View {
         }
         .navigationTitle("客户端")
         .focusable()
+        .focusEffectDisabled()
         .focused($listFocused)
         .onChange(of: selectedTab) { _, tab in
             if tab == .clients, !searchFocused { listFocused = true }
@@ -151,6 +152,7 @@ struct ClientsView: View {
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
+                .focusEffectDisabled()
                 .frame(width: 288, height: Theme.controlHeight)
 
                 if isFiltered {
@@ -163,19 +165,21 @@ struct ClientsView: View {
                             query = ""
                         }
                         .buttonStyle(TextActionButtonStyle())
+                        .focusEffectDisabled()
                     }
                 }
 
                 Spacer(minLength: 12)
 
                 // M-tier field (Batch I): 32pt tall on the control
-                // surface, accent focus ring while editing.
+                // surface, single subtle focus stroke while editing.
                 HStack(spacing: 7) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.secondary)
                     TextField("搜索名称或邮箱 (⌘F)", text: queryBinding)
                         .textFieldStyle(.plain)
+                        .focusEffectDisabled()
                         .font(Theme.ui(12.5))
                         .focused($searchFocused)
                         .onKeyPress(.escape) {
@@ -201,6 +205,7 @@ struct ClientsView: View {
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .focusEffectDisabled()
                         .help("清空搜索")
                         .accessibilityLabel("清空搜索")
                     }
@@ -211,15 +216,11 @@ struct ClientsView: View {
                 .background(Theme.controlSurface, in: RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
-                        .strokeBorder(searchFocused ? Theme.accent.opacity(0.55) : Theme.controlBorder, lineWidth: 1)
+                        .strokeBorder(
+                            searchFocused ? Theme.focusRing : Theme.controlBorder,
+                            lineWidth: searchFocused ? 1.5 : 1
+                        )
                 )
-                .overlay {
-                    if searchFocused {
-                        RoundedRectangle(cornerRadius: Theme.fieldRadius + 2, style: .continuous)
-                            .strokeBorder(Theme.focusRing, lineWidth: 2)
-                            .padding(-3)
-                    }
-                }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: searchFocused)
                 .onChange(of: searchFocused) { _, focused in
                     model.searchFieldFocused = focused
@@ -250,6 +251,7 @@ struct ClientsView: View {
                 }
         }
         .buttonStyle(HoverWashButtonStyle(horizontalInset: 8, verticalInset: 6, cornerRadius: 8))
+        .focusEffectDisabled()
         .help(active ? "取消「\(target.rawValue)」筛选" : "筛选：\(target.rawValue)")
     }
 
@@ -285,7 +287,7 @@ struct ClientsView: View {
             if clients.isEmpty {
                 StatusCard(
                     title: model.settings.xuiReady ? "暂无客户端" : "未配置",
-                    message: model.settings.xuiReady ? "面板已连接，返回的客户端列表为空" : "请在设置中填写 3X-UI 面板地址与账号",
+                    message: model.settings.xuiReady ? "面板已连接，返回的客户端列表为空" : "请在设置中接入客户端中心",
                     icon: "person.2.fill",
                     tint: .secondary,
                     action: { selectedTab = .settings },
@@ -318,7 +320,7 @@ struct ClientsView: View {
         } else {
             StatusCard(
                 title: "未配置",
-                message: "请在设置中填写 3X-UI 面板地址与账号",
+                message: "请在设置中接入客户端中心",
                 icon: "person.2.fill",
                 tint: .secondary,
                 action: { selectedTab = .settings },
@@ -450,6 +452,7 @@ private struct ClientTableHeader: View {
             .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
         }
         .buttonStyle(HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4))
+        .focusEffectDisabled()
         .help("按\(mode.rawValue)排序")
         .accessibilityLabel("按\(mode.rawValue)排序")
         .accessibilityValue(active ? (ascending ? "升序" : "降序") : "")
@@ -586,6 +589,7 @@ struct ClientRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .help(copied ? "已复制" : "复制邮箱")
             .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
             .focused($copyFocused)
@@ -598,12 +602,12 @@ struct ClientRow: View {
         .padding(.vertical, 8)
         .frame(minHeight: Theme.clientTableRowHeight)
         .background(rowFill)
-        .overlay {
+        .overlay(alignment: .leading) {
             if isSelected {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Theme.focusRing, lineWidth: 2)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: 3, height: 24)
+                    .padding(.leading, 6)
             }
         }
         .background {
@@ -614,6 +618,7 @@ struct ClientRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .accessibilityLabel("查看 \(client.name) 的详情")
         }
         .opacity(client.isDeactivated ? 0.55 : 1)

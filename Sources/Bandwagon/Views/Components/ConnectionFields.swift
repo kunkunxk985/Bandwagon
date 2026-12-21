@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Connection fields shared 1:1 between Settings「连接」and the first-launch wizard.
+/// Connection fields shared 1:1 between Settings「连接」vault and the first-launch wizard.
 @MainActor
 enum ConnectionFields {
     @ViewBuilder
@@ -100,6 +100,7 @@ enum ConnectionFields {
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(PrimaryButtonStyle(size: .large))
+        .focusEffectDisabled()
         .disabled(saving || !enabled)
         .padding(.top, 4)
     }
@@ -117,6 +118,7 @@ private struct LabeledConnectionField: View {
                 .foregroundStyle(Theme.secondaryText)
             TextField(title, text: $text, prompt: Text(""))
                 .textFieldStyle(.plain)
+                .focusEffectDisabled()
                 .font(Theme.ui(13, weight: .medium))
                 .focused($focused)
                 .connectionFieldChrome(focused: focused)
@@ -148,9 +150,8 @@ private struct LabeledCredentialField: View {
 
 private extension View {
     /// One M-tier field surface for SwiftUI and AppKit fields alike:
-    /// 32pt tall, 11pt text inset, 9pt corner, control material and an
-    /// accent focus ring. The label above carries the name, so the
-    /// placeholder stays empty instead of repeating it.
+    /// 32pt tall, 11pt text inset, 9pt corner, control material and a
+    /// clean single-border focus highlight without protruding outer boxes.
     func connectionFieldChrome(focused: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
         return padding(.horizontal, 11)
@@ -158,21 +159,11 @@ private extension View {
             .background(Theme.controlSurface, in: shape)
             .overlay(
                 shape.strokeBorder(
-                    focused ? Theme.accent.opacity(0.55) : Theme.controlBorder,
-                    lineWidth: 1
+                    focused ? Theme.focusRing : Theme.controlBorder,
+                    lineWidth: focused ? 1.5 : 1
                 )
             )
             .overlay(shape.strokeBorder(Theme.controlHighlight, lineWidth: 1))
-            .overlay {
-                if focused {
-                    RoundedRectangle(
-                        cornerRadius: Theme.fieldRadius + 2,
-                        style: .continuous
-                    )
-                    .strokeBorder(Theme.focusRing, lineWidth: 2)
-                    .padding(-3)
-                }
-            }
             .shadow(color: Theme.controlShadow, radius: 2, y: 1)
     }
 }
