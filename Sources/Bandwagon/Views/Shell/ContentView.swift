@@ -251,7 +251,7 @@ private struct SidebarButton: View {
                     .font(Theme.figure(11, weight: .semibold))
                     .foregroundStyle(ClientState.warn.textColor)
                     .padding(.horizontal, 5)
-                    .frame(minWidth: 18, height: 18)
+                    .frame(minWidth: 18).frame(height: 18)
                     .background(ClientState.warn.swiftColor.opacity(0.16), in: Capsule())
                     .accessibilityLabel("\(warnings) 个预警")
             }
