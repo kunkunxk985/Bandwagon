@@ -4,6 +4,7 @@ struct ContentView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tab: Tab = .overview
+    @State private var detailWidth: CGFloat = 1032
 
     enum Tab: String, Hashable, CaseIterable, Identifiable {
         case overview, vps, clients, settings
@@ -33,8 +34,26 @@ struct ContentView: View {
         }
     }
 
+    private var docksInspectorInline: Bool {
+        detailWidth >= Theme.inspectorSplitThreshold
+    }
+
     var body: some View {
-        splitView
+        ZStack {
+            splitView
+            if model.showQuickSwitcher {
+                QuickSwitcherView(selectedTab: $tab)
+                    .environment(model)
+                    .transition(.opacity)
+                    .zIndex(20)
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: model.showQuickSwitcher)
+        .onChange(of: model.requestedTabRawValue) { _, raw in
+            guard let raw, let target = Tab(rawValue: raw) else { return }
+            tab = target
+            model.requestedTabRawValue = nil
+        }
     }
 
     private var splitView: some View {
@@ -42,26 +61,58 @@ struct ContentView: View {
             sidebar
         } detail: {
             VStack(spacing: 0) {
-                HStack(spacing: 0) {
-                    ZStack {
-                        pageBackground
-                        // Pages stay mounted. A switch destroyed ClientsView and
-                        // threw away the search the user had just typed.
-                        residentPage(.overview) { OverviewView(selectedTab: $tab) }
-                        residentPage(.vps) { VPSView(selectedTab: $tab) }
-                        residentPage(.clients) { ClientsView(selectedTab: $tab) }
-                        residentPage(.settings) { SettingsView() }
+                ZStack(alignment: .trailing) {
+                    HStack(spacing: 0) {
+                        ZStack {
+                            pageBackground
+                            // Pages stay mounted. A switch destroyed ClientsView and
+                            // threw away the search the user had just typed.
+                            residentPage(.overview) { OverviewView(selectedTab: $tab) }
+                            residentPage(.vps) { VPSView(selectedTab: $tab) }
+                            residentPage(.clients) { ClientsView(selectedTab: $tab) }
+                            residentPage(.settings) { SettingsView() }
+                        }
+                        if docksInspectorInline, let id = model.inspectedClientID {
+                            Rectangle()
+                                .fill(Theme.hairline)
+                                .frame(width: 1)
+                            ClientDetailSheet(clientID: id)
+                                .environment(model)
+                                .frame(width: Theme.inspectorWidth)
+                                .background(Theme.elevated)
+                                .transition(.move(edge: .trailing).combined(with: .opacity))
+                        }
                     }
-                    if let id = model.inspectedClientID {
-                        Rectangle()
-                            .fill(Theme.hairline)
-                            .frame(width: 1)
-                        ClientDetailSheet(clientID: id)
-                            .environment(model)
-                            .frame(width: Theme.detailSheetWidth)
-                            .background(Theme.elevated)
+
+                    // On narrower windows, float the inspector over the trailing edge
+                    // instead of crushing the six-column client table below readable width.
+                    if !docksInspectorInline, let id = model.inspectedClientID {
+                        Color.primary.opacity(0.10)
+                            .ignoresSafeArea()
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                model.inspectedClientID = nil
+                            }
+                            .transition(.opacity)
+
+                        HStack(spacing: 0) {
+                            Rectangle()
+                                .fill(Theme.border)
+                                .frame(width: 1)
+                            ClientDetailSheet(clientID: id)
+                                .environment(model)
+                                .frame(width: min(Theme.inspectorWidth, max(320, detailWidth - 48)))
+                                .background(Theme.elevated)
+                        }
+                        .shadow(color: Theme.panelShadowAmbient, radius: 22, x: -6, y: 0)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
+                .animation(
+                    reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88),
+                    value: model.inspectedClientID != nil
+                )
                 // The status bar lives under the content only: the sidebar runs
                 // full height to the window bottom, so no seam sits beneath it.
                 ShellStatusBar()
@@ -110,6 +161,12 @@ struct ContentView: View {
             }
             .padding(.horizontal, 18)
             .padding(.top, 14)
+            .padding(.bottom, 12)
+
+            QuickJumpPill {
+                model.showQuickSwitcher = true
+            }
+            .padding(.horizontal, 10)
             .padding(.bottom, 20)
 
             VStack(spacing: 2) {
@@ -198,6 +255,50 @@ struct ContentView: View {
     private var pageBackground: some View {
         Theme.canvas
             .ignoresSafeArea()
+    }
+}
+
+/// Discoverable ⌘K search trigger in the sidebar. Uses flexible leading frame
+/// rather than a bare `Spacer()` so sidebar structure checks stay deterministic.
+private struct QuickJumpPill: View {
+    let action: () -> Void
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Theme.secondaryText)
+                Text("快速跳转")
+                    .font(Theme.ui(12.5))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text("⌘K")
+                    .font(Theme.figure(11, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1.5)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(
+                hovered ? Theme.rowPressed : Theme.fill,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Theme.hairline, lineWidth: 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+        .help("快速搜索客户端或跳转页面 (⌘K)")
+        .accessibilityLabel("快速跳转")
     }
 }
 
@@ -299,8 +400,8 @@ private struct SidebarButtonStyle: ButtonStyle {
                 }
                 .contentShape(shape)
                 .scaleEffect(isPressed && !reduceMotion ? 0.99 : 1)
-                .animation(.easeOut(duration: 0.12), value: hovered)
-                .animation(.easeOut(duration: 0.18), value: selected)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selected)
                 .onHover { hovered = $0 }
         }
 

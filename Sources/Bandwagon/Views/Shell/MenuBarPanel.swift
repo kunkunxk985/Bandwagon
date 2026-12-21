@@ -223,7 +223,7 @@ struct MenuBarPanel: View {
                         title: "\(xui.onlineCount ?? 0) 个在线",
                         detail: "共 \(xui.clientCount ?? list.count) 个"
                     ) {
-                        openMain()
+                        openMain(tab: "clients")
                     }
                     ForEach(flagged.prefix(3)) { client in
                         PanelItemRow(
@@ -232,7 +232,7 @@ struct MenuBarPanel: View {
                             title: client.name,
                             detail: client.expiryWarning ?? client.percent.map { "已用 \(Int($0.rounded()))%" } ?? "预警"
                         ) {
-                            openMain()
+                            openMain(tab: "clients")
                             model.inspectedClientID = client.id
                         }
                     }
@@ -243,7 +243,7 @@ struct MenuBarPanel: View {
                             title: top.name,
                             detail: "用量最高 \(ByteFormat.string(top.used))"
                         ) {
-                            openMain()
+                            openMain(tab: "clients")
                             model.inspectedClientID = top.id
                         }
                     }
@@ -282,7 +282,10 @@ struct MenuBarPanel: View {
         if age == nil || age! > 60 { await model.load() }
     }
 
-    private func openMain() {
+    private func openMain(tab: String? = nil) {
+        if let tab {
+            model.requestedTabRawValue = tab
+        }
         openWindow(id: BandwagonApp.mainWindowID)
         NSApp.activate()
     }
@@ -297,27 +300,67 @@ private struct WeekSparkline: View {
         let days = Array(TrafficChartData.dailyBuckets(
             from: TrafficChartData.samples(from: points)
         ).suffix(7))
-        let totals = days.map { TrafficChartData.valueLabel($0.inbound + $0.outbound) }
-        let peak = days.map { $0.inbound + $0.outbound }.max() ?? 0
+        let amounts = days.map { $0.inbound + $0.outbound }
+        let totals = amounts.map { TrafficChartData.valueLabel($0) }
+        let weekTotal = amounts.reduce(0, +)
+        let peak = amounts.max() ?? 0
         VStack(alignment: .leading, spacing: 4) {
-            Text("近 7 天")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(Theme.tertiaryText)
+            HStack {
+                Text("近 7 天")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                Spacer()
+                Text(TrafficChartData.valueLabel(weekTotal))
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                    .monospacedDigit()
+            }
             GeometryReader { proxy in
-                let step = days.count > 1 ? proxy.size.width / CGFloat(days.count - 1) : 0
-                Path { path in
-                    for (index, day) in days.enumerated() {
-                        let amount = day.inbound + day.outbound
-                        let y = peak > 0
-                            ? proxy.size.height - (CGFloat(amount) / CGFloat(peak)) * (proxy.size.height - 2) - 1
-                            : proxy.size.height - 1
-                        let point = CGPoint(x: CGFloat(index) * step, y: y)
-                        if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                let width = proxy.size.width
+                let height = proxy.size.height
+                let step = days.count > 1 ? width / CGFloat(days.count - 1) : 0
+                let coords: [CGPoint] = amounts.enumerated().map { index, amount in
+                    let y = peak > 0
+                        ? height - (CGFloat(amount) / CGFloat(peak)) * (height - 6) - 3
+                        : height - 2
+                    return CGPoint(x: CGFloat(index) * step, y: y)
+                }
+                ZStack(alignment: .bottom) {
+                    Rectangle()
+                        .fill(Theme.hairline)
+                        .frame(height: 1)
+                    if coords.count > 1 {
+                        Path { path in
+                            path.move(to: CGPoint(x: coords[0].x, y: height))
+                            for pt in coords { path.addLine(to: pt) }
+                            if let last = coords.last {
+                                path.addLine(to: CGPoint(x: last.x, y: height))
+                            }
+                            path.closeSubpath()
+                        }
+                        .fill(
+                            LinearGradient(
+                                colors: [Theme.accent.opacity(0.20), Color.clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
+                    Path { path in
+                        for (index, pt) in coords.enumerated() {
+                            if index == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
+                        }
+                    }
+                    .stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    if let last = coords.last {
+                        Circle()
+                            .fill(Theme.accent)
+                            .frame(width: 5, height: 5)
+                            .position(x: last.x, y: last.y)
                     }
                 }
-                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
-            .frame(height: 28)
+            .frame(height: 30)
             .accessibilityLabel("近 7 天流量")
             .accessibilityValue(totals.joined(separator: "，"))
         }

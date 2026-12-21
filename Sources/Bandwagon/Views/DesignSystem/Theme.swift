@@ -417,6 +417,14 @@ enum Theme {
     /// Focused-task column for onboarding; centred on purpose.
     static let onboardingColumnWidth: CGFloat = 560
     static let detailSheetWidth: CGFloat = 560
+    /// Trailing inspector column width: compact enough to keep all six
+    /// client columns readable side-by-side at default window width.
+    static let inspectorWidth: CGFloat = 392
+    /// Detail pane width above which the inspector docks side-by-side;
+    /// narrower windows float it as a slide-over drawer instead of crushing the table.
+    static let inspectorSplitThreshold: CGFloat = 960
+    /// Spotlight-style ⌘K quick switcher card width.
+    static let quickSwitcherWidth: CGFloat = 520
     /// Clients table rhythm: a quiet header over slightly tighter rows.
     static let clientTableHeaderHeight: CGFloat = 38
     static let clientTableRowHeight: CGFloat = 54

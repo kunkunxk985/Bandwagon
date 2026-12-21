@@ -5,20 +5,40 @@ import SwiftUI
 /// a hardcoded "all good". Quiet on purpose: it reports, it does not shout.
 struct ShellStatusBar: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(state.dot)
-                .frame(width: 6, height: 6)
-            Text(state.text)
-                .font(Theme.label)
-                .foregroundStyle(Theme.secondaryText)
-                .lineLimit(1)
+        HStack(spacing: 10) {
+            if let toast = model.toastMessage {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.pillSuccessText)
+                    Text(toast)
+                        .font(Theme.label)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+                .transition(.opacity)
+            } else if let targetTab = errorJumpTab {
+                Button {
+                    model.requestedTabRawValue = targetTab
+                } label: {
+                    statusSummary
+                }
+                .buttonStyle(.plain)
+                .help("点击查看异常详情")
+            } else {
+                statusSummary
+            }
+
             Spacer(minLength: 8)
+
+            trailingTelemetry
         }
         .padding(.horizontal, 14)
         .frame(height: 27)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: model.toastMessage)
         // The bar is a floating functional surface, so it wears the same
         // Liquid Glass as the overview hero — .regular, because the status
         // text has to stay legible over whatever sits beneath it. The glass
@@ -39,7 +59,59 @@ struct ShellStatusBar: View {
                 .frame(height: 1)
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(state.text)
+        .accessibilityLabel(model.toastMessage ?? state.text)
+    }
+
+    private var statusSummary: some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(state.dot)
+                .frame(width: 6, height: 6)
+            Text(state.text)
+                .font(Theme.label)
+                .foregroundStyle(Theme.secondaryText)
+                .lineLimit(1)
+        }
+    }
+
+    @ViewBuilder
+    private var trailingTelemetry: some View {
+        HStack(spacing: 12) {
+            if let used = model.overview.bwh?.usedBytes,
+               let quota = model.overview.bwh?.quotaBytes,
+               quota > 0 {
+                Text("剩余 \(ByteFormat.string(max(0, quota - used)))")
+                    .font(Theme.figure(11.5, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
+            if let xui = model.overview.xui,
+               let online = xui.onlineCount,
+               let total = xui.clientCount {
+                Text("在线 \(online)/\(total)")
+                    .font(Theme.figure(11.5, weight: .medium))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
+            Button {
+                model.showQuickSwitcher = true
+            } label: {
+                Text("⌘K")
+                    .font(Theme.figure(11, weight: .medium))
+                    .foregroundStyle(Theme.tertiaryText)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Theme.fill, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .help("快速搜索与跳转 (⌘K)")
+        }
+    }
+
+    private var errorJumpTab: String? {
+        if model.overview.bwh?.error != nil { return "overview" }
+        if model.overview.xui?.error != nil { return "clients" }
+        return nil
     }
 
     /// Loading first (transient), then any service error, then the healthy

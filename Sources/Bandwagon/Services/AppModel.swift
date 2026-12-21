@@ -29,6 +29,18 @@ final class AppModel {
     /// The client open in the trailing inspector. Lives here, not in a view, so the
     /// overview, the clients page and the menu bar can all open the same person.
     var inspectedClientID: String?
+    /// Cross-surface navigation target (`ContentView.Tab.rawValue`), consumed by
+    /// `ContentView` so the menu bar, status bar and ⌘F can jump straight to a page.
+    var requestedTabRawValue: String?
+    /// Spotlight-style ⌘K quick switcher state.
+    var showQuickSwitcher = false
+    var quickSwitcherFocused = false
+    /// Monotonic counter incremented when ⌘F asks `ClientsView` to focus its search field.
+    var focusClientSearchCount = 0
+    /// Monotonic counter incremented whenever the inspected client's link is copied via ⌘C.
+    var subscriptionCopyCount = 0
+    /// Transient feedback shown in the status bar after clipboard or quick actions.
+    var toastMessage: String?
     /// Clients page filter, search and sort. Stored on the model so leaving the
     /// page and coming back does not throw away what the user just narrowed.
     var clientListFilter = "全部"
@@ -39,10 +51,13 @@ final class AppModel {
     /// selection instead of the inspected client's subscription link.
     var searchFieldFocused = false
     var quotaFieldFocused = false
-    var suppressesSubscriptionCopy: Bool { searchFieldFocused || quotaFieldFocused }
+    var suppressesSubscriptionCopy: Bool {
+        searchFieldFocused || quotaFieldFocused || quickSwitcherFocused
+    }
     /// The panel's subscription addresses; nil until asked once this session.
     private(set) var subscriptionBases: SubscriptionBases?
     private var refreshTask: Task<Void, Never>?
+    private var toastTask: Task<Void, Never>?
     /// Manual refreshes that arrived while one was already running. The in-flight
     /// refresh is left alone; this many extra rounds run after it finishes.
     private var pendingLoads = 0
@@ -70,7 +85,8 @@ final class AppModel {
         guard !started else { return }
         started = true
         await restoreSettings()
-        if let cached = await Task.detached(priority: .utility) { OverviewCacheStore.load() }.value {
+        let cachedTask = Task.detached(priority: .utility) { OverviewCacheStore.load() }
+        if let cached = await cachedTask.value {
             overview = cached
             await recomputeForecastFromOverview()
         }
@@ -159,6 +175,41 @@ final class AppModel {
         }
     }
 
+    /// Displays a transient confirmation message in the bottom status bar.
+    func showToast(_ message: String) {
+        toastTask?.cancel()
+        toastMessage = message
+        toastTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2.0))
+            guard !Task.isCancelled else { return }
+            self?.toastMessage = nil
+        }
+    }
+
+    /// Copies a client's subscription link in the requested format (falling back to
+    /// whichever format the panel offers) and triggers visual toast feedback.
+    @discardableResult
+    func copyClientSubscription(_ client: Client, format: SubscriptionLink.Format = .standard) async -> Bool {
+        do {
+            let links = try await subscriptionLinks(for: client)
+            guard let matched = links.first(where: { $0.format == format }) ?? links.first else {
+                showToast("该客户端暂无可用订阅链接")
+                return false
+            }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(matched.url, forType: .string)
+            if inspectedClientID == client.id {
+                subscriptionCopyCount += 1
+            }
+            let formatLabel = matched.format == .clash ? "Clash " : ""
+            showToast("已复制「\(client.name)」的 \(formatLabel)订阅链接")
+            return true
+        } catch {
+            showToast("读取订阅链接失败")
+            return false
+        }
+    }
+
     /// Copies the inspected client's standard subscription link, or the only
     /// link the panel offers. Returns false when there is nothing to copy.
     @discardableResult
@@ -166,15 +217,7 @@ final class AppModel {
         guard !suppressesSubscriptionCopy else { return false }
         guard let id = inspectedClientID,
               let client = overview.xui?.clients?.first(where: { $0.id == id }) else { return false }
-        do {
-            let links = try await subscriptionLinks(for: client)
-            guard let url = (links.first { $0.format == .standard } ?? links.first)?.url else { return false }
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(url, forType: .string)
-            return true
-        } catch {
-            return false
-        }
+        return await copyClientSubscription(client, format: .standard)
     }
 
     private func refresh(_ snapshot: AppSettings) async {

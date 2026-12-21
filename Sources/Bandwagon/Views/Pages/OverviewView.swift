@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct OverviewView: View {
@@ -50,19 +51,39 @@ struct OverviewView: View {
 
     // MARK: - 页头
 
-    /// Server health and client counts, read as one line of facts beside the title.
-    /// Counts stay visible even when the last fetch failed; the banner below is what
-    /// flags them as possibly stale.
+    /// Server health and client counts, read as one line of facts beside the title
+    /// and wired as direct spatial shortcuts to their respective views.
     private var headerFacts: some View {
-        HStack(spacing: 18) {
+        HStack(spacing: 14) {
             if let bwh = model.overview.bwh, bwh.usedBytes != nil {
-                // Status carries colour *and* text, so health is never colour-only.
-                StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)
+                Button {
+                    selectedTab = .vps
+                } label: {
+                    // Status carries colour *and* text, so health is never colour-only.
+                    StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)
+                }
+                .buttonStyle(HoverWashButtonStyle(horizontalInset: 4, verticalInset: 3, cornerRadius: 14))
+                .help("查看服务器详情")
             }
             if let xui = model.overview.xui,
                let online = xui.onlineCount, let clients = xui.clientCount {
-                HeroChip(icon: "person.2", value: "\(online)", label: "在线")
-                HeroChip(icon: "rectangle.stack", value: "\(clients)", label: "客户端")
+                Button {
+                    model.clientListFilter = "在线"
+                    selectedTab = .clients
+                } label: {
+                    HeroChip(icon: "person.2", value: "\(online)", label: "在线")
+                }
+                .buttonStyle(HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4))
+                .help("筛选在线客户端")
+
+                Button {
+                    model.clientListFilter = "全部"
+                    selectedTab = .clients
+                } label: {
+                    HeroChip(icon: "rectangle.stack", value: "\(clients)", label: "客户端")
+                }
+                .buttonStyle(HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4))
+                .help("查看全部客户端")
             }
             if model.xuiLoading {
                 ProgressView()
@@ -117,6 +138,20 @@ struct OverviewView: View {
         }
     }
 
+    private var cycleElapsedFraction: Double? {
+        guard let resetAt = model.overview.bwh?.resetAt, resetAt > 0 else { return nil }
+        let seconds = resetAt > 1_000_000_000_000 ? Double(resetAt) / 1000 : Double(resetAt)
+        let daysRemaining = max(0, (seconds - Date().timeIntervalSince1970) / 86_400)
+        guard daysRemaining <= 31 else { return nil }
+        return min(1, max(0, (30.0 - min(30.0, daysRemaining)) / 30.0))
+    }
+
+    private var todayUsedLabel: String? {
+        guard let points = model.overview.bwhHistory,
+              let total = TrafficChartData.todayTotal(from: points) else { return nil }
+        return TrafficChartData.valueLabel(total)
+    }
+
     private var heroCard: some View {
         let progress = (model.overview.bwh?.usedPercent ?? 0) / 100
         // The conclusion is the one glass surface in the app (macOS 26 Liquid Glass).
@@ -131,9 +166,12 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 16) {
                 QuotaConclusion(
                     progress: progress,
+                    percentage: ByteFormat.percent(model.overview.bwh?.usedPercent),
                     remaining: ByteFormat.string(remaining),
                     used: ByteFormat.string(model.overview.bwh?.usedBytes),
                     quota: ByteFormat.string(model.overview.bwh?.quotaBytes),
+                    today: todayUsedLabel,
+                    cycleElapsed: cycleElapsedFraction,
                     reset: ByteFormat.daysLeft(resetAt: model.overview.bwh?.resetAt),
                     resetDate: ByteFormat.resetDate(model.overview.bwh?.resetAt),
                     tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict)
@@ -303,18 +341,29 @@ struct OverviewView: View {
     }
 }
 
-/// Overview's answer: what is left, against a thin meter. The ring lives on
-/// the server page, so this card does not repeat it.
+/// Overview's answer: what is left, against a thin meter with a cycle-elapsed tick.
+/// The ring lives on the server page, so this card does not repeat it.
 private struct QuotaConclusion: View {
     var progress: Double
+    var percentage: String = "—"
     var remaining: String
     var used: String
     var quota: String
+    var today: String? = nil
+    var cycleElapsed: Double? = nil
     var reset: String
     var resetDate: String? = nil
     var tint: Color
 
     private var labelColor: Color { Theme.altitudeHeroText.opacity(0.66) }
+
+    private var usageSummaryLine: String {
+        var parts = ["已用 \(used) / \(quota)（\(percentage)）"]
+        if let today {
+            parts.append("今日 \(today)")
+        }
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 28) {
@@ -323,22 +372,40 @@ private struct QuotaConclusion: View {
                     .font(Theme.label)
                     .foregroundStyle(labelColor)
                 HeroFigureText(value: remaining, size: 30, unitColor: labelColor)
-                Text("已用 \(used) / \(quota)")
-                    .font(Theme.ui(12.5, weight: .medium))
-                    .foregroundStyle(labelColor)
-                    .monospacedDigit()
-                    .lineLimit(1)
+                HStack(spacing: 8) {
+                    Text(usageSummaryLine)
+                        .font(Theme.ui(12.5, weight: .medium))
+                        .foregroundStyle(labelColor)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                    Spacer(minLength: 4)
+                    if let cycleElapsed {
+                        Text("周期已过 \(Int((cycleElapsed * 100).rounded()))%")
+                            .font(Theme.label)
+                            .foregroundStyle(Theme.altitudeHeroText.opacity(0.55))
+                            .monospacedDigit()
+                            .lineLimit(1)
+                    }
+                }
                 Capsule()
                     .fill(Theme.altitudeHeroTrack)
                     .frame(height: 8)
                     .overlay(alignment: .leading) {
                         GeometryReader { proxy in
-                            Capsule()
-                                .fill(tint)
-                                .frame(width: proxy.size.width * min(1, max(0, progress)))
+                            let clamped = min(1, max(0, progress))
+                            ZStack(alignment: .leading) {
+                                Capsule()
+                                    .fill(tint)
+                                    .frame(width: max(6, proxy.size.width * clamped))
+                                if let cycleElapsed, cycleElapsed > 0.03, cycleElapsed < 0.97 {
+                                    RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                        .fill(Theme.altitudeHeroText.opacity(0.75))
+                                        .frame(width: 2, height: 12)
+                                        .offset(x: proxy.size.width * cycleElapsed - 1)
+                                }
+                            }
                         }
                     }
-                    .clipShape(Capsule())
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -375,92 +442,124 @@ private struct TopClientRow: View {
     @State private var copyHovered = false
     @FocusState private var copyFocused: Bool
 
+    private var isSelected: Bool { model.inspectedClientID == client.id }
+
     var body: some View {
         // The row and the copy control are siblings. A button inside a button
         // handed the click to whichever one SwiftUI felt like.
         HStack(spacing: 12) {
             Button {
-                model.inspectedClientID = client.id
+                model.inspectedClientID = isSelected ? nil : client.id
             } label: {
                 HStack(spacing: 12) {
-                Text("\(rank)")
-                    .font(Theme.figure(12, weight: rank <= 3 ? .semibold : .medium))
-                    .foregroundStyle(rank <= 3 ? Theme.accent : Theme.tertiaryText)
-                    .frame(width: 18, alignment: .trailing)
+                    Text("\(rank)")
+                        .font(Theme.figure(12, weight: rank <= 3 ? .semibold : .medium))
+                        .foregroundStyle(rank <= 3 ? Theme.accent : Theme.tertiaryText)
+                        .frame(width: 18, alignment: .trailing)
 
-                Text(client.name)
-                    .font(Theme.ui(13, weight: .medium))
-                    .lineLimit(1)
-                    .layoutPriority(1)
+                    Text(client.name)
+                        .font(Theme.ui(13, weight: .medium))
+                        .lineLimit(1)
+                        .layoutPriority(1)
 
-                Spacer(minLength: 8)
+                    Spacer(minLength: 8)
 
-                StatusPill(title: client.state.title, tone: client.state.pillTone)
-                    // Tinted pills are wider than the old dot-and-word ones.
-                    .frame(width: 60, alignment: .leading)
+                    StatusPill(title: client.state.title, tone: client.state.pillTone)
+                        // Tinted pills are wider than the old dot-and-word ones.
+                        .frame(width: 60, alignment: .leading)
 
-                VStack(alignment: .trailing, spacing: 4) {
-                    Text(ByteFormat.string(client.used))
-                        .font(Theme.figure(13))
-                    // 72×4: at 56×3 the bar was nearly invisible on
-                    // the user's Mac (2026-12-16), which defeats the
-                    // at-a-glance comparison it exists for.
-                    Capsule()
-                        .fill(Theme.fill)
-                        .frame(width: 72, height: 4)
-                        .overlay(alignment: .leading) {
-                            Capsule()
-                                .fill(Theme.accent.opacity(0.9))
-                                .frame(width: max(4, 72 * share), height: 4)
-                        }
-                }
-                .frame(minWidth: 64, alignment: .trailing)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-
-                Button {
-                    let text = client.email ?? client.name
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(text, forType: .string)
-                    copied = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
-                        copied = false
+                    VStack(alignment: .trailing, spacing: 4) {
+                        Text(ByteFormat.string(client.used))
+                            .font(Theme.figure(13))
+                        // 72×4: at 56×3 the bar was nearly invisible on
+                        // the user's Mac (2026-12-16), which defeats the
+                        // at-a-glance comparison it exists for.
+                        Capsule()
+                            .fill(Theme.fill)
+                            .frame(width: 72, height: 4)
+                            .overlay(alignment: .leading) {
+                                Capsule()
+                                    .fill(Theme.accent.opacity(0.9))
+                                    .frame(width: max(4, 72 * share), height: 4)
+                            }
                     }
-                } label: {
-                    Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
-                        .contentTransition(.symbolEffect(.replace))
-                        // S-tier icon button (Batch I): 28×28, hover wash.
-                        .frame(width: 28, height: 28)
-                        .background(
-                            copyHovered ? Theme.rowHover : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        )
-                        .contentShape(Rectangle())
+                    .frame(minWidth: 64, alignment: .trailing)
                 }
-                .buttonStyle(.plain)
-                .help(copied ? "已复制" : "复制邮箱")
-                // Name the client so this button is distinguishable from the seven
-                // others on the card when read by VoiceOver.
-                .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
-                // Focus keeps the button visible: hover alone hides it from
-                // keyboard users, whose focus ring vanished with the button.
-                .focused($copyFocused)
-                .onHover { copyHovered = $0 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
-                .opacity(hovered || copied || copyFocused ? 1 : 0)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                let text = client.email ?? client.name
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                copied = true
+                model.showToast("已复制「\(client.name)」的邮箱")
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    copied = false
+                }
+            } label: {
+                Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
+                    .contentTransition(.symbolEffect(.replace))
+                    // S-tier icon button (Batch I): 28×28, hover wash.
+                    .frame(width: 28, height: 28)
+                    .background(
+                        copyHovered ? Theme.rowHover : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    )
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(copied ? "已复制" : "复制邮箱")
+            // Name the client so this button is distinguishable from the seven
+            // others on the card when read by VoiceOver.
+            .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
+            // Focus keeps the button visible: hover alone hides it from
+            // keyboard users, whose focus ring vanished with the button.
+            .focused($copyFocused)
+            .onHover { copyHovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
+            .opacity(hovered || copied || copyFocused ? 1 : 0)
         }
         .padding(.horizontal, 20)
         .frame(minHeight: Theme.overviewClientRowHeight)
-        .background(hovered || model.inspectedClientID == client.id ? Theme.rowHover : Color.clear)
+        .background(isSelected ? Theme.sidebarSelection : (hovered ? Theme.rowHover : Color.clear))
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Theme.focusRing, lineWidth: 1.5)
+                    .padding(.horizontal, 4)
+                    .padding(.vertical, 2)
+            }
+        }
         .contentShape(Rectangle())
         .onHover { hovering in
             hovered = hovering
+        }
+        .contextMenu {
+            Button(isSelected ? "收起详情面板" : "打开详情面板") {
+                model.inspectedClientID = isSelected ? nil : client.id
+            }
+            if client.subId?.isEmpty == false {
+                Divider()
+                Button("复制通用订阅链接") {
+                    Task { await model.copyClientSubscription(client, format: .standard) }
+                }
+                Button("复制 Clash 订阅链接") {
+                    Task { await model.copyClientSubscription(client, format: .clash) }
+                }
+            }
+            Divider()
+            Button("复制邮箱") {
+                let text = client.email ?? client.name
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(text, forType: .string)
+                model.showToast("已复制「\(client.name)」的邮箱")
+            }
         }
     }
 }

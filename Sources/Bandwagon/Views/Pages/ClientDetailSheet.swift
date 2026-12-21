@@ -7,16 +7,19 @@ import SwiftUI
 /// followed by a refresh, so the sheet always shows what the panel now holds.
 struct ClientDetailSheet: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let clientID: String
 
     @State private var link: LinkState = .loading
     @State private var linkFormat: SubscriptionLink.Format = .standard
     @State private var linkCopied = false
+    @State private var qrCopied = false
     @State private var working = false
     @State private var errorMessage: String?
     @State private var notice: String?
     @State private var pending: PendingAction?
     @State private var pendingEnable: Bool?
+    @State private var closeHovered = false
 
     @State private var editing = false
     @FocusState private var quotaFocused: Bool
@@ -47,7 +50,7 @@ struct ClientDetailSheet: View {
                 missing
             }
         }
-        .frame(width: Theme.detailSheetWidth)
+        .frame(maxWidth: Theme.detailSheetWidth)
         // Esc dismisses, like every macOS sheet: Done is the only visible
         // button (changes apply immediately, nothing to cancel), so the
         // cancel shortcut rides on a hidden button (Batch H).
@@ -72,60 +75,76 @@ struct ClientDetailSheet: View {
         model.inspectedClientID = nil
     }
 
+    private var allClients: [Client] {
+        model.overview.xui?.clients ?? []
+    }
+
+    private var currentClientIndex: Int? {
+        allClients.firstIndex { $0.id == clientID }
+    }
+
+    private func stepClient(_ delta: Int) {
+        let list = allClients
+        guard let idx = currentClientIndex else { return }
+        let next = idx + delta
+        guard next >= 0, next < list.count else { return }
+        pending = nil
+        pendingEnable = nil
+        errorMessage = nil
+        notice = nil
+        editing = false
+        model.inspectedClientID = list[next].id
+    }
+
     // MARK: - Layout
 
     private func content(_ client: Client) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             header(client)
-                .padding(22)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
             CardDivider()
 
-            VStack(alignment: .leading, spacing: 18) {
-                stats(client)
-                subscription(client)
-                management(client)
-                if let errorMessage {
-                    StatusBanner(
-                        title: "操作没有完成",
-                        message: errorMessage,
-                        icon: "exclamationmark.triangle.fill",
-                        tint: Theme.pillWarningText
-                    )
-                } else if let notice {
-                    StatusBanner(
-                        title: "操作已完成",
-                        message: notice,
-                        icon: "checkmark.circle.fill",
-                        tint: Theme.pillSuccessText
-                    )
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    stats(client)
+                    subscription(client)
+                    management(client)
+                    if let errorMessage {
+                        StatusBanner(
+                            title: "操作没有完成",
+                            message: errorMessage,
+                            icon: "exclamationmark.triangle.fill",
+                            tint: Theme.pillWarningText
+                        )
+                    } else if let notice {
+                        StatusBanner(
+                            title: "操作已完成",
+                            message: notice,
+                            icon: "checkmark.circle.fill",
+                            tint: Theme.pillSuccessText
+                        )
+                    }
+                    if let pending {
+                        inlineConfirm(pending)
+                    }
                 }
-            }
-            .padding(22)
-
-            if let pending {
-                inlineConfirm(pending)
-                    .padding(.horizontal, 22)
-                    .padding(.top, 4)
+                .padding(20)
             }
 
             CardDivider()
-            HStack {
-                if working {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("正在提交到面板…")
-                        .font(Theme.ui(12))
-                        .foregroundStyle(Theme.secondaryText)
-                }
-                Spacer()
-                Button("完成") { close() }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .keyboardShortcut(.defaultAction)
-            }
-            .padding(.horizontal, 22)
-            .padding(.vertical, 12)
+            footerBar
+                .padding(.horizontal, 20)
+                .padding(.vertical, 11)
         }
-        .task(id: client.subId) { await loadLink(client) }
+        .task(id: "\(client.id)|\(client.subId ?? "")") {
+            resetForm(client)
+            linkCopied = false
+            qrCopied = false
+            errorMessage = nil
+            notice = nil
+            await loadLink(client)
+        }
         .onAppear {
             resetForm(client)
             // Snapshot runs show the editor too, so its layout gets checked.
@@ -133,6 +152,59 @@ struct ClientDetailSheet: View {
         }
         .onChange(of: quotaFocused) { _, focused in
             model.quotaFieldFocused = focused
+        }
+        .onChange(of: model.subscriptionCopyCount) { _, _ in
+            linkCopied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { linkCopied = false }
+        }
+    }
+
+    private var footerBar: some View {
+        HStack(spacing: 8) {
+            if working {
+                ProgressView()
+                    .controlSize(.small)
+                Text("正在提交到面板…")
+                    .font(Theme.ui(12))
+                    .foregroundStyle(Theme.secondaryText)
+            } else if let idx = currentClientIndex, allClients.count > 1 {
+                HStack(spacing: 4) {
+                    Button {
+                        stepClient(-1)
+                    } label: {
+                        Image(systemName: "chevron.up")
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(HoverWashButtonStyle(horizontalInset: 2, verticalInset: 2, cornerRadius: 6))
+                    .disabled(idx == 0)
+                    .opacity(idx == 0 ? 0.35 : 1)
+                    .help("上一个客户端")
+                    .accessibilityLabel("上一个客户端")
+
+                    Button {
+                        stepClient(1)
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 11, weight: .semibold))
+                            .frame(width: 24, height: 24)
+                    }
+                    .buttonStyle(HoverWashButtonStyle(horizontalInset: 2, verticalInset: 2, cornerRadius: 6))
+                    .disabled(idx >= allClients.count - 1)
+                    .opacity(idx >= allClients.count - 1 ? 0.35 : 1)
+                    .help("下一个客户端")
+                    .accessibilityLabel("下一个客户端")
+
+                    Text("\(idx + 1) / \(allClients.count)")
+                        .font(Theme.figure(11.5, weight: .medium))
+                        .foregroundStyle(Theme.tertiaryText)
+                        .padding(.leading, 4)
+                }
+            }
+            Spacer()
+            Button("完成") { close() }
+                .buttonStyle(SecondaryButtonStyle())
+                .keyboardShortcut(.defaultAction)
         }
     }
 
@@ -166,24 +238,45 @@ struct ClientDetailSheet: View {
     }
 
     private func header(_ client: Client) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 14) {
+        HStack(alignment: .center, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(client.name)
                     .font(Theme.ui(17, weight: .semibold))
                     .lineLimit(1)
-                Text(subtitle(client))
-                    .font(Theme.ui(12))
-                    .foregroundStyle(Theme.secondaryText)
-                    .lineLimit(1)
-                    .textSelection(.enabled)
+                let sub = subtitle(client)
+                if !sub.isEmpty {
+                    Text(sub)
+                        .font(Theme.ui(12))
+                        .foregroundStyle(Theme.secondaryText)
+                        .lineLimit(1)
+                        .textSelection(.enabled)
+                }
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
             StatusPill(title: client.state.title, tone: client.state.pillTone)
+            Button {
+                close()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.secondaryText)
+                    .frame(width: 26, height: 26)
+                    .background(
+                        closeHovered ? Theme.rowPressed : Theme.fill,
+                        in: Circle()
+                    )
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .onHover { closeHovered = $0 }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: closeHovered)
+            .help("关闭详情 (Esc)")
+            .accessibilityLabel("关闭详情")
         }
     }
 
     private func stats(_ client: Client) -> some View {
-        HStack(alignment: .top, spacing: 20) {
+        HStack(alignment: .top, spacing: 14) {
             detailStat(
                 title: "已用",
                 value: ByteFormat.string(client.used),
@@ -208,7 +301,7 @@ struct ClientDetailSheet: View {
             Text(value)
                 .font(Theme.number(20))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(0.75)
             // No detail, no line: an empty placeholder row held the quota
             // cell open for a percent that can never exist on an unlimited
             // client. The stats stay top-aligned, so only the dead air goes.
@@ -220,6 +313,7 @@ struct ClientDetailSheet: View {
                     .foregroundStyle(Theme.secondaryText)
                     .monospacedDigit()
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -229,7 +323,15 @@ struct ClientDetailSheet: View {
 
     private func subscription(_ client: Client) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("订阅")
+            HStack(alignment: .firstTextBaseline) {
+                sectionTitle("订阅")
+                Spacer()
+                if case .ready = link {
+                    Text("⌘C 快速复制")
+                        .font(Theme.label)
+                        .foregroundStyle(Theme.tertiaryText)
+                }
+            }
             switch link {
             case .loading:
                 SubscriptionLinkSkeleton()
@@ -251,30 +353,53 @@ struct ClientDetailSheet: View {
                     .pickerStyle(.segmented)
                     .frame(width: 208, height: Theme.controlHeight)
                 }
-                HStack(alignment: .top, spacing: 16) {
+                HStack(alignment: .top, spacing: 14) {
                     QRCodeView(text: url)
-                        .frame(width: 120, height: 120)
-                    VStack(alignment: .leading, spacing: 10) {
+                        .frame(width: 112, height: 112)
+                    VStack(alignment: .leading, spacing: 9) {
                         Text(current.format.hint)
                             .font(Theme.ui(11.5))
                             .foregroundStyle(Theme.secondaryText)
                         Text(url)
-                            .font(.system(size: 12, design: .monospaced))
+                            .font(.system(size: 11.5, design: .monospaced))
                             .textSelection(.enabled)
-                            .lineLimit(4)
+                            .lineLimit(3)
+                            .truncationMode(.middle)
                             .fixedSize(horizontal: false, vertical: true)
-                        Button {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(url, forType: .string)
-                            linkCopied = true
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { linkCopied = false }
-                        } label: {
-                            Label(linkCopied ? "已复制" : "复制链接", systemImage: linkCopied ? "checkmark" : "doc.on.doc")
+                        HStack(spacing: 8) {
+                            Button {
+                                NSPasteboard.general.clearContents()
+                                NSPasteboard.general.setString(url, forType: .string)
+                                linkCopied = true
+                                model.showToast("已复制「\(client.name)」的订阅链接")
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { linkCopied = false }
+                            } label: {
+                                Label(linkCopied ? "已复制" : "复制链接", systemImage: linkCopied ? "checkmark" : "doc.on.doc")
+                            }
+                            .buttonStyle(SecondaryButtonStyle(size: .small))
+
+                            Button {
+                                if let qrImage = QRCodeView.exportImage(for: url) {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.writeObjects([qrImage])
+                                    qrCopied = true
+                                    model.showToast("已复制二维码图片，可直接粘贴发送")
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.4) { qrCopied = false }
+                                }
+                            } label: {
+                                Label(qrCopied ? "已复制图" : "复制二维码", systemImage: qrCopied ? "checkmark" : "qrcode")
+                            }
+                            .buttonStyle(SecondaryButtonStyle(size: .small))
+                            .help("复制高清二维码图片到剪贴板，可直接粘贴到聊天软件")
                         }
-                        .buttonStyle(SecondaryButtonStyle(size: .small))
                     }
                 }
-                .onChange(of: linkFormat) { linkCopied = false }
+                .padding(12)
+                .insetSurface()
+                .onChange(of: linkFormat) {
+                    linkCopied = false
+                    qrCopied = false
+                }
             }
         }
     }
@@ -373,72 +498,97 @@ struct ClientDetailSheet: View {
 
     private func limitsEditor(_ client: Client) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
+            Grid(alignment: .leading, horizontalSpacing: 10, verticalSpacing: 10) {
                 GridRow {
                     Text("配额")
                         .font(Theme.label)
                         .foregroundStyle(Theme.secondaryText)
-                    HStack(spacing: 8) {
-                        TextField("配额", value: $form.quotaGB, format: .number.precision(.fractionLength(0...2)), prompt: Text(""))
-                            .textFieldStyle(.plain)
-                            .font(Theme.figure(13, weight: .medium))
-                            .focused($quotaFocused)
-                            .padding(.horizontal, 11)
-                            .frame(width: 104, height: Theme.controlHeight)
-                            .background(
-                                Theme.controlSurface,
-                                in: RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
-                                    .strokeBorder(
-                                        quotaFocused ? Theme.accent.opacity(0.55) : Theme.controlBorder,
-                                        lineWidth: 1
-                                    )
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
-                                    .strokeBorder(Theme.controlHighlight, lineWidth: 1)
-                            )
-                            .overlay {
-                                if quotaFocused {
-                                    RoundedRectangle(
-                                        cornerRadius: Theme.fieldRadius + 2,
-                                        style: .continuous
-                                    )
-                                    .strokeBorder(Theme.focusRing, lineWidth: 2)
-                                    .padding(-3)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 8) {
+                            TextField("配额", value: $form.quotaGB, format: .number.precision(.fractionLength(0...2)), prompt: Text(""))
+                                .textFieldStyle(.plain)
+                                .font(Theme.figure(13, weight: .medium))
+                                .focused($quotaFocused)
+                                .padding(.horizontal, 11)
+                                .frame(width: 96, height: Theme.controlHeight)
+                                .background(
+                                    Theme.controlSurface,
+                                    in: RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                                        .strokeBorder(
+                                            quotaFocused ? Theme.accent.opacity(0.55) : Theme.controlBorder,
+                                            lineWidth: 1
+                                        )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: Theme.fieldRadius, style: .continuous)
+                                        .strokeBorder(Theme.controlHighlight, lineWidth: 1)
+                                )
+                                .overlay {
+                                    if quotaFocused {
+                                        RoundedRectangle(
+                                            cornerRadius: Theme.fieldRadius + 2,
+                                            style: .continuous
+                                        )
+                                        .strokeBorder(Theme.focusRing, lineWidth: 2)
+                                        .padding(-3)
+                                    }
+                                }
+                                .shadow(color: Theme.controlShadow, radius: 2, y: 1)
+                                .opacity(form.unlimited ? 0.55 : 1)
+                                .disabled(form.unlimited)
+                                .multilineTextAlignment(.trailing)
+                            Text("GB")
+                                .font(Theme.ui(12.5))
+                                .foregroundStyle(Theme.secondaryText)
+                            Toggle("不限", isOn: $form.unlimited)
+                                .toggleStyle(.checkbox)
+                                .controlSize(.regular)
+                                .font(Theme.ui(12.5))
+                                .padding(.leading, 4)
+                        }
+                        HStack(spacing: 5) {
+                            ForEach([50.0, 100.0, 200.0, 500.0], id: \.self) { gb in
+                                presetChip(
+                                    "\(Int(gb))G",
+                                    active: !form.unlimited && abs(form.quotaGB - gb) < 0.01
+                                ) {
+                                    form.unlimited = false
+                                    form.quotaGB = gb
                                 }
                             }
-                            .shadow(color: Theme.controlShadow, radius: 2, y: 1)
-                            .opacity(form.unlimited ? 0.55 : 1)
-                            .disabled(form.unlimited)
-                            .multilineTextAlignment(.trailing)
-                        Text("GB")
-                            .font(Theme.ui(12.5))
-                            .foregroundStyle(Theme.secondaryText)
-                        Toggle("不限", isOn: $form.unlimited)
-                            .toggleStyle(.checkbox)
-                            .controlSize(.regular)
-                            .font(Theme.ui(12.5))
-                            .padding(.leading, 6)
+                            presetChip("不限", active: form.unlimited) {
+                                form.unlimited = true
+                            }
+                        }
                     }
                 }
                 GridRow {
                     Text("到期")
                         .font(Theme.label)
                         .foregroundStyle(Theme.secondaryText)
-                    HStack(spacing: 8) {
-                        DatePicker("到期日", selection: $form.expiry, displayedComponents: .date)
-                            .labelsHidden()
-                            .datePickerStyle(.field)
-                            .frame(height: Theme.controlHeight)
-                            .disabled(form.neverExpires)
-                        Toggle("永不过期", isOn: $form.neverExpires)
-                            .toggleStyle(.checkbox)
-                            .controlSize(.regular)
-                            .font(Theme.ui(12.5))
-                            .padding(.leading, 6)
+                    VStack(alignment: .leading, spacing: 7) {
+                        HStack(spacing: 8) {
+                            DatePicker("到期日", selection: $form.expiry, displayedComponents: .date)
+                                .labelsHidden()
+                                .datePickerStyle(.field)
+                                .frame(height: Theme.controlHeight)
+                                .disabled(form.neverExpires)
+                            Toggle("永不过期", isOn: $form.neverExpires)
+                                .toggleStyle(.checkbox)
+                                .controlSize(.regular)
+                                .font(Theme.ui(12.5))
+                                .padding(.leading, 4)
+                        }
+                        HStack(spacing: 5) {
+                            presetChip("+7天", active: false) { extendExpiry(days: 7, from: client) }
+                            presetChip("+30天", active: false) { extendExpiry(days: 30, from: client) }
+                            presetChip("+90天", active: false) { extendExpiry(days: 90, from: client) }
+                            presetChip("+1年", active: false) { extendExpiry(days: 365, from: client) }
+                            presetChip("永不", active: form.neverExpires) { form.neverExpires = true }
+                        }
                     }
                 }
             }
@@ -448,7 +598,7 @@ struct ClientDetailSheet: View {
                     .foregroundStyle(Theme.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: 12) {
+            HStack(spacing: 10) {
                 Spacer()
                 Button("取消") {
                     editing = false
@@ -460,8 +610,41 @@ struct ClientDetailSheet: View {
                     .disabled(working || changes(for: client).isEmpty || (!form.unlimited && form.quotaGB <= 0))
             }
         }
-        .padding(16)
+        .padding(14)
         .insetSurface()
+    }
+
+    private func presetChip(_ title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.figure(11.5, weight: active ? .semibold : .medium))
+                .foregroundStyle(active ? Theme.accent : Theme.secondaryText)
+                .padding(.horizontal, 8)
+                .frame(height: 24)
+                .background(
+                    active ? Theme.sidebarSelection : Theme.controlSurface,
+                    in: RoundedRectangle(cornerRadius: 6, style: .continuous)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(active ? Theme.accent.opacity(0.45) : Theme.controlBorder, lineWidth: 1)
+                )
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Renews from the client's existing future expiry date when valid, or from today otherwise.
+    private func extendExpiry(days: Int, from client: Client) {
+        let now = Date()
+        let anchor: Date
+        if let existing = client.expiryDate, existing > now {
+            anchor = existing
+        } else {
+            anchor = now
+        }
+        form.neverExpires = false
+        form.expiry = Calendar.current.date(byAdding: .day, value: days, to: anchor) ?? anchor
     }
 
     // MARK: - Confirmation
@@ -513,6 +696,7 @@ struct ClientDetailSheet: View {
         working = true
         errorMessage = nil
         notice = nil
+        pending = nil
         Task {
             do {
                 switch action.kind {
@@ -661,7 +845,7 @@ struct QRCodeView: View {
         }
     }
 
-    private static func image(for text: String) -> NSImage? {
+    static func image(for text: String) -> NSImage? {
         let key = text as NSString
         if let cached = cache.object(forKey: key) {
             return cached
@@ -674,6 +858,34 @@ struct QRCodeView: View {
         let image = NSImage(cgImage: cgImage, size: NSSize(width: output.extent.width, height: output.extent.height))
         cache.setObject(image, forKey: key)
         return image
+    }
+
+    /// High-resolution nearest-neighbour QR image with a clean white quiet zone,
+    /// ready to paste directly into chat apps without blurring or dark-mode inversion.
+    static func exportImage(for text: String, canvasSize: CGFloat = 480) -> NSImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(text.utf8)
+        filter.correctionLevel = "M"
+        guard let raw = filter.outputImage else { return nil }
+        let inset: CGFloat = 36
+        let inner = canvasSize - inset * 2
+        let scale = min(inner / raw.extent.width, inner / raw.extent.height)
+        let scaled = raw.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+
+        let rendered = NSImage(size: NSSize(width: canvasSize, height: canvasSize))
+        rendered.lockFocus()
+        NSColor.white.setFill()
+        NSBezierPath(rect: NSRect(x: 0, y: 0, width: canvasSize, height: canvasSize)).fill()
+        NSGraphicsContext.current?.imageInterpolation = .none
+        let drawWidth = scaled.extent.width
+        let drawHeight = scaled.extent.height
+        let originX = (canvasSize - drawWidth) / 2
+        let originY = (canvasSize - drawHeight) / 2
+        NSImage(cgImage: cgImage, size: NSSize(width: drawWidth, height: drawHeight))
+            .draw(in: NSRect(x: originX, y: originY, width: drawWidth, height: drawHeight))
+        rendered.unlockFocus()
+        return rendered
     }
 }
 

@@ -1,8 +1,12 @@
+import AppKit
 import SwiftUI
 
 struct VPSView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selectedTab: ContentView.Tab
+    @State private var copiedSpecID: String?
+    @State private var hoveredSpecID: String?
 
     init(selectedTab: Binding<ContentView.Tab>) {
         _selectedTab = selectedTab
@@ -35,44 +39,44 @@ struct VPSView: View {
     }
 
     private var pageContent: some View {
-            VStack(alignment: .leading, spacing: Theme.gap) {
-                if !model.settings.bwhReady {
-                    StatusCard(
-                        title: "尚未配置 Bandwagon",
-                        message: "请先添加 VEID 与 API Key。",
-                        icon: "server.rack",
-                        tint: .secondary,
-                        action: { selectedTab = .settings },
-                        actionTitle: "前往设置"
-                    )
-                } else if bwh?.usedBytes != nil {
-                    // Keep the last good numbers on screen; a failure is a banner,
-                    // not a reason to blank the page.
-                    if let error = bwh?.error {
-                        BandwagonFailureBanner(error: error, selectedTab: $selectedTab)
-                    }
-                    loadedSections
-                } else if let error = bwh?.error {
-                    let failure = ServiceFailure(service: "Bandwagon", error: error, needsSettings: model.bwhNeedsSettings)
-                    StatusCard(
-                        title: failure.title,
-                        message: failure.message,
-                        icon: failure.icon,
-                        tint: Theme.pillWarningText,
-                        action: { failure.resolve(goToSettings: { selectedTab = .settings }, retry: { await model.load() }) },
-                        actionTitle: failure.actionTitle
-                    )
-                } else if showsLoadingSkeleton {
-                    VPSLoadingSkeleton()
-                } else {
-                    StatusCard(
-                        title: "正在读取 Bandwagon",
-                        message: "正在获取套餐、规格与流量信息…",
-                        icon: "antenna.radiowaves.left.and.right",
-                        tint: .secondary
-                    )
+        VStack(alignment: .leading, spacing: Theme.gap) {
+            if !model.settings.bwhReady {
+                StatusCard(
+                    title: "尚未配置 Bandwagon",
+                    message: "请先添加 VEID 与 API Key。",
+                    icon: "server.rack",
+                    tint: .secondary,
+                    action: { selectedTab = .settings },
+                    actionTitle: "前往设置"
+                )
+            } else if bwh?.usedBytes != nil {
+                // Keep the last good numbers on screen; a failure is a banner,
+                // not a reason to blank the page.
+                if let error = bwh?.error {
+                    BandwagonFailureBanner(error: error, selectedTab: $selectedTab)
                 }
+                loadedSections
+            } else if let error = bwh?.error {
+                let failure = ServiceFailure(service: "Bandwagon", error: error, needsSettings: model.bwhNeedsSettings)
+                StatusCard(
+                    title: failure.title,
+                    message: failure.message,
+                    icon: failure.icon,
+                    tint: Theme.pillWarningText,
+                    action: { failure.resolve(goToSettings: { selectedTab = .settings }, retry: { await model.load() }) },
+                    actionTitle: failure.actionTitle
+                )
+            } else if showsLoadingSkeleton {
+                VPSLoadingSkeleton()
+            } else {
+                StatusCard(
+                    title: "正在读取 Bandwagon",
+                    message: "正在获取套餐、规格与流量信息…",
+                    icon: "antenna.radiowaves.left.and.right",
+                    tint: .secondary
+                )
             }
+        }
     }
 
     /// Usage hero, then the traffic trend, then system specs. Stack spacing stays
@@ -148,7 +152,7 @@ struct VPSView: View {
                 }
                 HStack(alignment: .top, spacing: 20) {
                     ForEach(row) { item in
-                        InfoCell(icon: item.icon, title: item.title, value: item.value, barFraction: item.fraction)
+                        specCell(item)
                     }
                     // Pad a short last row with clear cells so its columns
                     // stay on the same grid as the full rows.
@@ -159,6 +163,55 @@ struct VPSView: View {
                 .padding(.horizontal, 20)
                 .padding(.vertical, 10)
             }
+        }
+    }
+
+    private func specCell(_ item: SpecRow) -> some View {
+        let copyable = item.fraction == nil
+        let isHovered = hoveredSpecID == item.id
+        let isCopied = copiedSpecID == item.id
+        return ZStack(alignment: .topTrailing) {
+            InfoCell(icon: item.icon, title: item.title, value: item.value, barFraction: item.fraction)
+            if copyable {
+                Button {
+                    copySpec(item)
+                } label: {
+                    Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(isCopied ? ClientState.online.swiftColor : Theme.secondaryText)
+                        .frame(width: 24, height: 24)
+                        .background(Theme.controlSurface, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .opacity(isHovered || isCopied ? 1 : 0)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isHovered)
+                .help("复制\(item.title)")
+                .accessibilityLabel("复制\(item.title)")
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { hovering in
+            if hovering {
+                hoveredSpecID = item.id
+            } else if hoveredSpecID == item.id {
+                hoveredSpecID = nil
+            }
+        }
+        .contextMenu {
+            Button("复制\(item.title)") {
+                copySpec(item)
+            }
+        }
+    }
+
+    private func copySpec(_ item: SpecRow) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(item.value, forType: .string)
+        copiedSpecID = item.id
+        model.showToast("已复制\(item.title)")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
+            if copiedSpecID == item.id { copiedSpecID = nil }
         }
     }
 
