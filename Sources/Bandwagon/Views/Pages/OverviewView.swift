@@ -117,60 +117,26 @@ struct OverviewView: View {
         }
     }
 
-    /// Today's used total for the hero's middle stats, from the same daily
-    /// buckets the mini card draws. Nil before today's first sample, so the
-    /// hero simply shows fewer cells instead of a zero.
-    private var heroToday: String? {
-        guard let points = model.overview.bwhHistory,
-              let total = TrafficChartData.todayTotal(from: points) else { return nil }
-        return TrafficChartData.valueLabel(total)
-    }
-
-    /// Forecast daily average for the hero's middle stats. Nil without a
-    /// forecast. This cell is the one place the daily average appears:
-    /// the forecast strip and the mini card used to repeat it (Batch H).
-    private var heroDailyAverage: String? {
-        guard let forecast = model.forecast else { return nil }
-        return TrafficChartData.valueLabel(forecast.dailyAverageBytes)
-    }
-
     private var heroCard: some View {
         let progress = (model.overview.bwh?.usedPercent ?? 0) / 100
-        // The hero is the one glass surface in the app (macOS 26 Liquid Glass).
-        // The altitude gradient stays as the brand layer, but it now sits
-        // *behind* the glass instead of being the panel fill, so the material
-        // picks up the brand colour and refracts it. Regular, not clear: the
-        // hero is text-heavy and regular keeps the figures legible. No glass
-        // anywhere else — tables, charts and rows stay flat panels, and the
-        // toolbar, menu bar panel and sheets already get the system glass for
-        // free on macOS 26. No hairline border either: the glass draws its own
-        // edge. The server hero stays a flat Panel on purpose: one signature.
-        // The gradient runs at 0.55 over the surface: at full strength it read
-        // as a solid blue slab, and the glass only needs a tint to refract.
-        // 16 radius, not the panel 12: the signature card earns a softer
-        // corner. The forecast strip carries a 10% verdict wash on the
-        // gradient — the old band-less strip was invisible against the hero
-        // fill (measured on the user's screenshots: hero #28324a vs strip
-        // #272f46), and the hairline alone never separated it.
-        // 24, not the standard 20: the hero is the one card that earns extra
-        // air, and it is also the one card on the altitude gradient (5.0).
+        // The conclusion is the one glass surface in the app (macOS 26 Liquid Glass).
+        // The server page keeps the full ring. This card answers the only question
+        // the overview is for: how much is left, and does the forecast say it holds.
+        // The altitude gradient sits behind the glass. Regular, not clear.
+        // 16 radius, not the panel 12. 24pt of air, not the standard 20.
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return ZStack {
             shape.fill(Theme.surface)
             shape.fill(Theme.altitudeHero).opacity(0.55)
             VStack(alignment: .leading, spacing: 16) {
-                UsageHero(
+                QuotaConclusion(
                     progress: progress,
-                    percentage: ByteFormat.percent(model.overview.bwh?.usedPercent),
+                    remaining: ByteFormat.string(remaining),
                     used: ByteFormat.string(model.overview.bwh?.usedBytes),
                     quota: ByteFormat.string(model.overview.bwh?.quotaBytes),
-                    remaining: ByteFormat.string(remaining),
                     reset: ByteFormat.daysLeft(resetAt: model.overview.bwh?.resetAt),
                     resetDate: ByteFormat.resetDate(model.overview.bwh?.resetAt),
-                    tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict),
-                    onGradient: true,
-                    today: heroToday,
-                    dailyAverage: heroDailyAverage
+                    tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict)
                 )
                 if let forecast = model.forecast {
                     Rectangle()
@@ -178,8 +144,6 @@ struct OverviewView: View {
                         .frame(height: 1)
                     ForecastStrip(forecast: forecast, onGradient: true)
                 }
-                // No 更新于 line here: the toolbar carries it on every page,
-                // and the hero repeating it was pure duplication (Batch H).
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -339,6 +303,63 @@ struct OverviewView: View {
     }
 }
 
+/// Overview's answer: what is left, against a thin meter. The ring lives on
+/// the server page, so this card does not repeat it.
+private struct QuotaConclusion: View {
+    var progress: Double
+    var remaining: String
+    var used: String
+    var quota: String
+    var reset: String
+    var resetDate: String? = nil
+    var tint: Color
+
+    private var labelColor: Color { Theme.altitudeHeroText.opacity(0.66) }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 28) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("剩余")
+                    .font(Theme.label)
+                    .foregroundStyle(labelColor)
+                HeroFigureText(value: remaining, size: 30, unitColor: labelColor)
+                Text("已用 \(used) / \(quota)")
+                    .font(Theme.ui(12.5, weight: .medium))
+                    .foregroundStyle(labelColor)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                Capsule()
+                    .fill(Theme.altitudeHeroTrack)
+                    .frame(height: 8)
+                    .overlay(alignment: .leading) {
+                        GeometryReader { proxy in
+                            Capsule()
+                                .fill(tint)
+                                .frame(width: proxy.size.width * min(1, max(0, progress)))
+                        }
+                    }
+                    .clipShape(Capsule())
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            VStack(alignment: .trailing, spacing: 4) {
+                Text("距重置")
+                    .font(Theme.label)
+                    .foregroundStyle(labelColor)
+                HeroFigureText(value: reset, size: 20, unitColor: labelColor)
+                if let resetDate {
+                    Text(resetDate)
+                        .font(Theme.label)
+                        .foregroundStyle(labelColor)
+                        .monospacedDigit()
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("套餐结论，剩余 \(remaining)，已用 \(used)，套餐 \(quota)，\(reset)后重置")
+    }
+}
+
 private struct TopClientRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -355,13 +376,13 @@ private struct TopClientRow: View {
     @FocusState private var copyFocused: Bool
 
     var body: some View {
-        // A real button, not a tap gesture: the row is keyboard-focusable
-        // and activatable, and VoiceOver reads it as one action (F6).
-        // The copy button inside keeps its own action.
-        Button {
-            model.inspectedClientID = client.id
-        } label: {
-            HStack(spacing: 12) {
+        // The row and the copy control are siblings. A button inside a button
+        // handed the click to whichever one SwiftUI felt like.
+        HStack(spacing: 12) {
+            Button {
+                model.inspectedClientID = client.id
+            } label: {
+                HStack(spacing: 12) {
                 Text("\(rank)")
                     .font(Theme.figure(12, weight: rank <= 3 ? .semibold : .medium))
                     .foregroundStyle(rank <= 3 ? Theme.accent : Theme.tertiaryText)
@@ -394,6 +415,11 @@ private struct TopClientRow: View {
                         }
                 }
                 .frame(minWidth: 64, alignment: .trailing)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
 
                 Button {
                     let text = client.email ?? client.name
@@ -428,13 +454,11 @@ private struct TopClientRow: View {
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: copied)
                 .opacity(hovered || copied || copyFocused ? 1 : 0)
-            }
-            .padding(.horizontal, 20)
-            .frame(minHeight: Theme.overviewClientRowHeight)
-            .background(hovered ? Theme.rowHover : Color.clear)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 20)
+        .frame(minHeight: Theme.overviewClientRowHeight)
+        .background(hovered || model.inspectedClientID == client.id ? Theme.rowHover : Color.clear)
+        .contentShape(Rectangle())
         .onHover { hovering in
             hovered = hovering
         }

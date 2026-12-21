@@ -116,7 +116,6 @@ struct MenuBarPanel: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .disabled(model.loading)
             .keyboardShortcut("r", modifiers: .command)
             .help("刷新 (⌘R)")
             .accessibilityLabel("刷新")
@@ -148,6 +147,9 @@ struct MenuBarPanel: View {
                             .monospacedDigit()
                             .lineLimit(1)
                     }
+                }
+                if let history = model.overview.bwhHistory, !history.isEmpty {
+                    WeekSparkline(points: history)
                 }
                 if let forecast = model.forecast {
                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -234,6 +236,17 @@ struct MenuBarPanel: View {
                             model.inspectedClientID = client.id
                         }
                     }
+                    if flagged.isEmpty, let top = list.first {
+                        PanelItemRow(
+                            icon: "chart.bar.fill",
+                            badge: Theme.accent,
+                            title: top.name,
+                            detail: "用量最高 \(ByteFormat.string(top.used))"
+                        ) {
+                            openMain()
+                            model.inspectedClientID = top.id
+                        }
+                    }
                 }
                 .padding(.horizontal, 5)
                 .padding(.bottom, 5)
@@ -272,6 +285,42 @@ struct MenuBarPanel: View {
     private func openMain() {
         openWindow(id: BandwagonApp.mainWindowID)
         NSApp.activate()
+    }
+}
+
+/// Seven daily totals, oldest at the left. Empty days stay in the line so a
+/// quiet week does not collapse into a single spike.
+private struct WeekSparkline: View {
+    let points: [HistoryPoint]
+
+    var body: some View {
+        let days = Array(TrafficChartData.dailyBuckets(
+            from: TrafficChartData.samples(from: points)
+        ).suffix(7))
+        let totals = days.map { TrafficChartData.valueLabel($0.inbound + $0.outbound) }
+        let peak = days.map { $0.inbound + $0.outbound }.max() ?? 0
+        VStack(alignment: .leading, spacing: 4) {
+            Text("近 7 天")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(Theme.tertiaryText)
+            GeometryReader { proxy in
+                let step = days.count > 1 ? proxy.size.width / CGFloat(days.count - 1) : 0
+                Path { path in
+                    for (index, day) in days.enumerated() {
+                        let amount = day.inbound + day.outbound
+                        let y = peak > 0
+                            ? proxy.size.height - (CGFloat(amount) / CGFloat(peak)) * (proxy.size.height - 2) - 1
+                            : proxy.size.height - 1
+                        let point = CGPoint(x: CGFloat(index) * step, y: y)
+                        if index == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                    }
+                }
+                .stroke(Theme.accent, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+            }
+            .frame(height: 28)
+            .accessibilityLabel("近 7 天流量")
+            .accessibilityValue(totals.joined(separator: "，"))
+        }
     }
 }
 

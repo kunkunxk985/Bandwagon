@@ -82,7 +82,12 @@ struct BandwagonApp: App {
             CommandGroup(after: .toolbar) {
                 Button("刷新") { Task { await model.load() } }
                     .keyboardShortcut("r", modifiers: .command)
-                    .disabled(model.loading)
+                // ⌘C copies the subscription only when a client is open and no
+                // text field owns the selection. Disabled, the shortcut falls
+                // through to the field.
+                Button("复制订阅链接") { Task { await model.copyInspectedSubscriptionLink() } }
+                    .keyboardShortcut("c", modifiers: .command)
+                    .disabled(model.inspectedClientID == nil || model.suppressesSubscriptionCopy)
             }
             CommandMenu("显示") {
                 pageButton(.overview, shortcut: "1")

@@ -7,7 +7,6 @@ import SwiftUI
 /// followed by a refresh, so the sheet always shows what the panel now holds.
 struct ClientDetailSheet: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
     let clientID: String
 
     @State private var link: LinkState = .loading
@@ -53,31 +52,24 @@ struct ClientDetailSheet: View {
         // button (changes apply immediately, nothing to cancel), so the
         // cancel shortcut rides on a hidden button (Batch H).
         .background {
-            Button("关闭") { dismiss() }
+            Button("关闭") { close() }
                 .keyboardShortcut(.cancelAction)
                 .opacity(0)
                 .frame(width: 0, height: 0)
                 .accessibilityHidden(true)
         }
-        // No painted background here: the sheet rides on the macOS 26
-        // system sheet material, so the content beneath shows through.
-        // The QR code keeps its own white plate (a phone camera has to
-        // read it in dark mode too) and the inner panels keep their
-        // translucent fills — only the sheet-wide opaque slab goes.
-        .confirmationDialog(
-            pending?.title ?? "",
-            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil; pendingEnable = nil } }),
-            presenting: pending
-        ) { action in
-            Button(action.confirm, role: action.destructive ? .destructive : nil) {
-                run(action)
-            }
-            Button("取消", role: .cancel) {
-                pendingEnable = nil
-            }
-        } message: { action in
-            Text(action.message)
+        // The inspector column supplies the surface. This view paints no
+        // fill of its own, and no glass on top of the column.
+    }
+
+    /// Esc cancels a pending confirm first, then closes the inspector.
+    private func close() {
+        if pending != nil {
+            pending = nil
+            pendingEnable = nil
+            return
         }
+        model.inspectedClientID = nil
     }
 
     // MARK: - Layout
@@ -110,6 +102,12 @@ struct ClientDetailSheet: View {
             }
             .padding(22)
 
+            if let pending {
+                inlineConfirm(pending)
+                    .padding(.horizontal, 22)
+                    .padding(.top, 4)
+            }
+
             CardDivider()
             HStack {
                 if working {
@@ -120,7 +118,7 @@ struct ClientDetailSheet: View {
                         .foregroundStyle(Theme.secondaryText)
                 }
                 Spacer()
-                Button("完成") { dismiss() }
+                Button("完成") { close() }
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
             }
@@ -133,6 +131,38 @@ struct ClientDetailSheet: View {
             // Snapshot runs show the editor too, so its layout gets checked.
             if DevSnapshot.directory != nil { editing = true }
         }
+        .onChange(of: quotaFocused) { _, focused in
+            model.quotaFieldFocused = focused
+        }
+    }
+
+    /// Confirm in place. Reset and disable stay destructive; enabling does not.
+    private func inlineConfirm(_ action: PendingAction) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(action.title)
+                .font(Theme.ui(13, weight: .semibold))
+            Text(action.message)
+                .font(Theme.ui(12))
+                .foregroundStyle(Theme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Spacer()
+                Button("取消") {
+                    pending = nil
+                    pendingEnable = nil
+                }
+                .buttonStyle(SecondaryButtonStyle(size: .small))
+                if action.destructive {
+                    Button(action.confirm) { run(action) }
+                        .buttonStyle(DestructiveButtonStyle(size: .small))
+                } else {
+                    Button(action.confirm) { run(action) }
+                        .buttonStyle(PrimaryButtonStyle(size: .small))
+                }
+            }
+        }
+        .padding(12)
+        .insetSurface()
     }
 
     private func header(_ client: Client) -> some View {
@@ -591,13 +621,13 @@ struct ClientDetailSheet: View {
             message: "它可能已被删除。",
             icon: "person.2.slash",
             tint: .secondary,
-            action: { dismiss() },
+            action: { close() },
             actionTitle: "完成"
         )
         // The old bare button answered Return; keep Enter dismissing the
         // sheet now that the action lives inside the status card.
         .onKeyPress(.return) {
-            dismiss()
+            close()
             return .handled
         }
     }

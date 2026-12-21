@@ -7,6 +7,7 @@ struct SettingsView: View {
     @State private var bwhOpen = false
     @State private var xuiOpen = false
     @State private var advancedOpen = false
+    @State private var disclosureReady = false
     @State private var draft = AppSettings()
     @State private var saved = false
     @State private var savedToken = UUID()
@@ -55,8 +56,11 @@ struct SettingsView: View {
 
                 if hasTopBanner {
                     VStack(alignment: .leading, spacing: 12) {
-                        if let error = model.error {
-                            inlineError(error)
+                        if let message = model.overview.bwh?.error {
+                            inlineError(message)
+                        }
+                        if let message = model.overview.xui?.error {
+                            inlineError(message)
                         }
 
                         if let warning = model.credentialAccessWarning {
@@ -103,7 +107,14 @@ struct SettingsView: View {
             \.settingsSave,
             SettingsSaveCommand(isEnabled: isDirty && !saving, save: performSave)
         )
-        .onAppear { draft = model.settings }
+        .onAppear {
+            draft = model.settings
+            if !disclosureReady {
+                bwhOpen = !model.settings.bwhReady
+                xuiOpen = !model.settings.xuiReady
+                disclosureReady = true
+            }
+        }
         .onChange(of: model.settings) { _, latest in
             guard !isDirty else { return }
             draft = latest
@@ -127,7 +138,8 @@ struct SettingsView: View {
                     icon: "server.rack",
                     tone: .connection,
                     isOpen: $bwhOpen,
-                    configured: draft.bwhReady
+                    configured: draft.bwhReady,
+                    hint: bandwagonHint
             ) {
                 ConnectionFields.bandwagon(
                     draft: $draft,
@@ -145,7 +157,8 @@ struct SettingsView: View {
                 icon: "rectangle.connected.to.line.below",
                 tone: .clients,
                 isOpen: $xuiOpen,
-                configured: draft.xuiReady
+                configured: draft.xuiReady,
+                hint: xuiHint
             ) {
                 ConnectionFields.xui(
                     draft: $draft,
@@ -285,6 +298,7 @@ struct SettingsView: View {
         tone: Theme.IconTone,
         isOpen: Binding<Bool>,
         configured: Bool,
+        hint: String? = nil,
         hideStatusPill: Bool = false,
         insetExpandedContent: Bool = true,
         @ViewBuilder content: () -> Content
@@ -296,6 +310,7 @@ struct SettingsView: View {
                 tone: tone,
                 isOpen: isOpen,
                 configured: configured,
+                hint: hint,
                 hideStatusPill: hideStatusPill
             )
 
@@ -557,6 +572,20 @@ struct SettingsView: View {
         }
     }
 
+    /// Last four characters of the VEID, so a configured account is recognisable
+    /// while the section stays collapsed.
+    private var bandwagonHint: String? {
+        let veid = draft.bwhVeid.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard draft.bwhReady, veid.count >= 4 else { return nil }
+        return "VEID ···\(veid.suffix(4))"
+    }
+
+    private var xuiHint: String? {
+        let user = draft.xuiUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard draft.xuiReady, user.count >= 4 else { return nil }
+        return "···\(user.suffix(4))"
+    }
+
     private func refreshLabel(_ seconds: Int) -> String {
         switch seconds {
         case 0: return "仅手动"
@@ -585,6 +614,7 @@ private struct SettingsSectionHeader: View {
     var tone: Theme.IconTone
     @Binding var isOpen: Bool
     var configured: Bool
+    var hint: String? = nil
     var hideStatusPill: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -602,9 +632,17 @@ private struct SettingsSectionHeader: View {
             HStack(spacing: 12) {
                 IconChip(systemName: icon, tone: tone)
 
-                Text(title)
-                    .font(Theme.ui(14, weight: .medium))
-                    .foregroundStyle(.primary)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(Theme.ui(14, weight: .medium))
+                        .foregroundStyle(.primary)
+                    if !isOpen, let hint {
+                        Text(hint)
+                            .font(Theme.ui(11.5))
+                            .foregroundStyle(Theme.secondaryText)
+                            .lineLimit(1)
+                    }
+                }
 
                 Spacer(minLength: 12)
 

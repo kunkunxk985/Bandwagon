@@ -118,13 +118,13 @@ struct UICompositionRegression {
             sharedComponents.contains("struct UsageHero: View") &&
             sharedComponents.contains("var today: String? = nil") &&
             sharedComponents.contains("var dailyAverage: String? = nil") &&
-            overview.contains("UsageHero(") &&
-            overview.contains("today: heroToday") &&
-            overview.contains("dailyAverage: heroDailyAverage") &&
+            overview.contains("QuotaConclusion(") &&
+            overview.contains("accessibilityLabel(\"套餐结论") &&
+            !overview.contains("UsageHero(") &&
             vps.contains("UsageHero(") &&
             vps.contains("today: heroToday") &&
             vps.contains("dailyAverage: heroDailyAverage"),
-            "Overview and VPS must share a full-width quota composition without dead space: the middle carries 今日 and 日均 stats between the used block and the remaining/reset metrics"
+            "Overview states the conclusion (what is left) and does not repeat the ring; the server page keeps the full hero, including 今日 and 日均"
         )
         let loadedStart = vps.range(of: "private var loadedSections")?.lowerBound ?? vps.endIndex
         let loaded = vps[loadedStart...]
@@ -477,7 +477,7 @@ struct UICompositionRegression {
             "The forecast must be drawn as a today-to-reset timeline under its sentence on both quota heroes"
         )
         require(
-            clients.contains("ClientTableHeader(sort: $sort, ascending: $ascending)") &&
+            clients.contains("ClientTableHeader(sort: sortBinding, ascending: ascendingBinding)") &&
             clients.contains("private func sortable(") &&
             clients.contains("ascending.toggle()") &&
             !clients.contains("private var sortMenu"),

@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Observation
 
@@ -25,12 +26,26 @@ final class AppModel {
         let limit = interval > 0 ? Double(interval) * 3 : 6 * 3600
         return Date().timeIntervalSince1970 - fetchedAt > limit
     }
-    /// The client whose detail sheet is open. Lives here, not in a view, so the
-    /// overview, the clients page and the menu bar can all open the same sheet.
+    /// The client open in the trailing inspector. Lives here, not in a view, so the
+    /// overview, the clients page and the menu bar can all open the same person.
     var inspectedClientID: String?
+    /// Clients page filter, search and sort. Stored on the model so leaving the
+    /// page and coming back does not throw away what the user just narrowed.
+    var clientListFilter = "全部"
+    var clientListQuery = ""
+    var clientListSort = "用量"
+    var clientListSortAscending = false
+    /// True while a text field owns the keyboard, so ⌘C keeps copying the
+    /// selection instead of the inspected client's subscription link.
+    var searchFieldFocused = false
+    var quotaFieldFocused = false
+    var suppressesSubscriptionCopy: Bool { searchFieldFocused || quotaFieldFocused }
     /// The panel's subscription addresses; nil until asked once this session.
     private(set) var subscriptionBases: SubscriptionBases?
     private var refreshTask: Task<Void, Never>?
+    /// Manual refreshes that arrived while one was already running. The in-flight
+    /// refresh is left alone; this many extra rounds run after it finishes.
+    private var pendingLoads = 0
     private var started = false
     private var autoRefreshTask: Task<Void, Never>?
     private var restoreTask: Task<SettingsLoadResult, Never>?
@@ -119,14 +134,47 @@ final class AppModel {
     }
 
     func load() async {
-        if let refreshTask { await refreshTask.value; return }
-        let snapshot = settings
-        xuiLoading = snapshot.xuiReady
-        bwhLoading = snapshot.bwhReady
-        let task = Task { await self.refresh(snapshot) }
-        refreshTask = task
-        await task.value
-        refreshTask = nil
+        pendingLoads += 1
+        if let current = refreshTask {
+            await current.value
+        }
+        await drainPendingLoads()
+    }
+
+    /// Runs one refresh per queued request. A second ⌘R during a refresh does not
+    /// start a parallel fetch and does not get dropped: it becomes the next round.
+    private func drainPendingLoads() async {
+        guard refreshTask == nil else { return }
+        while pendingLoads > 0 {
+            pendingLoads = 0
+            let snapshot = settings
+            xuiLoading = snapshot.xuiReady
+            bwhLoading = snapshot.bwhReady
+            let task = Task { await self.refresh(snapshot) }
+            refreshTask = task
+            await task.value
+            if refreshTask == task {
+                refreshTask = nil
+            }
+        }
+    }
+
+    /// Copies the inspected client's standard subscription link, or the only
+    /// link the panel offers. Returns false when there is nothing to copy.
+    @discardableResult
+    func copyInspectedSubscriptionLink() async -> Bool {
+        guard !suppressesSubscriptionCopy else { return false }
+        guard let id = inspectedClientID,
+              let client = overview.xui?.clients?.first(where: { $0.id == id }) else { return false }
+        do {
+            let links = try await subscriptionLinks(for: client)
+            guard let url = (links.first { $0.format == .standard } ?? links.first)?.url else { return false }
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(url, forType: .string)
+            return true
+        } catch {
+            return false
+        }
     }
 
     private func refresh(_ snapshot: AppSettings) async {
@@ -157,7 +205,8 @@ final class AppModel {
         xuiNeedsSettings = false
         guard snapshot.xuiReady else { return }
         defer { xuiLoading = false }
-        overview.xui?.error = nil
+        // Leave the previous error up until this attempt finishes. Clearing it
+        // here made a failing refresh blink the banner away and back.
         do {
             overview.xui = try await XUIClient.fetch(snapshot)
         } catch {
@@ -187,7 +236,6 @@ final class AppModel {
         bwhNeedsSettings = false
         guard snapshot.bwhReady else { return }
         defer { bwhLoading = false }
-        overview.bwh?.error = nil
         do {
             let (bwh, history) = try await BWHClient.fetch(snapshot)
             overview.bwh = bwh

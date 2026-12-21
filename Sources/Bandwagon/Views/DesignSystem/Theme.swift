@@ -46,18 +46,16 @@ enum Theme {
     static let pillAccentText = dynamic(light: 0x1F56C9, dark: 0x7FA8F8)
 
     /// Window canvas behind the panels. Dark #0B0C0E sits 8.9 L* below
-    /// the dark surface — the old #131416 was only 4.0 L* below it, so
-    /// cards never lifted off the window. Light #ECEEF2 sits 5.9 L*
-    /// below the white surface (Batch F; the old #F5F6F8 managed 3.1,
-    /// and the panel's bottom edge only 1.5). Increased contrast
-    /// deepens the light canvas one more step.
-    static let canvas = dynamic(light: 0xECEEF2, dark: 0x0B0C0E, lightContrast: 0xE2E5EB, darkContrast: 0x0B0C0E)
+    /// the dark surface. Light is a warm grey so white cards lift off it;
+    /// increased contrast deepens that warm grey one more step. Dark values
+    /// stay on the measured ladder.
+    static let canvas = dynamic(light: 0xF1EDE3, dark: 0x0B0C0E, lightContrast: 0xE4DDD2, darkContrast: 0x0B0C0E)
     /// Panel fill. Dark #1E2025, 4.8 L* below the elevated rung.
     static let surface = dynamic(light: 0xFFFFFF, dark: 0x1E2025)
-    /// Floating fill: the rung above a panel. The status bar's under-glass
-    /// fill and any hover fill that must read on a panel. Light mode needs
-    /// no extra rung — white on white is separated by the border.
-    static let elevated = dynamic(light: 0xFFFFFF, dark: 0x282A30)
+    /// Floating fill. Dark is the rung above a panel. Light is warm paper,
+    /// used by the inspector so it separates from the white cards without
+    /// pretending to be lighter than white.
+    static let elevated = dynamic(light: 0xF3EEE6, dark: 0x282A30)
     /// Panel border and table rules. Dark needs a stronger white edge
     /// (12%) than light's black edge (10%) to read at all.
     static let border = adaptiveOpacity(light: 0.10, dark: 0.12, lightContrast: 0.20, darkContrast: 0.24)

@@ -45,7 +45,7 @@ struct ContrastRegression {
             "tertiaryText hex drifted; update this test's golden values on purpose"
         )
         require(
-            canvas == HexPair(light: 0xECEEF2, dark: 0x0B0C0E, lightContrast: 0xE2E5EB, darkContrast: 0x0B0C0E),
+            canvas == HexPair(light: 0xF1EDE3, dark: 0x0B0C0E, lightContrast: 0xE4DDD2, darkContrast: 0x0B0C0E),
             "canvas hex drifted; update this test's golden values on purpose"
         )
         require(
@@ -53,7 +53,7 @@ struct ContrastRegression {
             "surface hex drifted; update this test's golden values on purpose"
         )
         require(
-            elevated == HexPair(light: 0xFFFFFF, dark: 0x282A30),
+            elevated == HexPair(light: 0xF3EEE6, dark: 0x282A30),
             "elevated hex drifted; update this test's golden values on purpose"
         )
 
