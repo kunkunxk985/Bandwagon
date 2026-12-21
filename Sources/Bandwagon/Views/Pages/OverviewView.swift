@@ -63,6 +63,7 @@ struct OverviewView: View {
                     StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)
                 }
                 .buttonStyle(HoverWashButtonStyle(horizontalInset: 4, verticalInset: 3, cornerRadius: 14))
+                .focusEffectDisabled()
                 .help("查看服务器详情")
             }
             if let xui = model.overview.xui,
@@ -74,6 +75,7 @@ struct OverviewView: View {
                     HeroChip(icon: "person.2", value: "\(online)", label: "在线")
                 }
                 .buttonStyle(HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4))
+                .focusEffectDisabled()
                 .help("筛选在线客户端")
 
                 Button {
@@ -83,6 +85,7 @@ struct OverviewView: View {
                     HeroChip(icon: "rectangle.stack", value: "\(clients)", label: "客户端")
                 }
                 .buttonStyle(HoverWashButtonStyle(horizontalInset: 6, verticalInset: 4))
+                .focusEffectDisabled()
                 .help("查看全部客户端")
             }
             if model.xuiLoading {
@@ -489,6 +492,7 @@ private struct TopClientRow: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
 
             Button {
                 let text = client.email ?? client.name
@@ -513,6 +517,7 @@ private struct TopClientRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .help(copied ? "已复制" : "复制邮箱")
             // Name the client so this button is distinguishable from the seven
             // others on the card when read by VoiceOver.
@@ -528,12 +533,12 @@ private struct TopClientRow: View {
         .padding(.horizontal, 20)
         .frame(minHeight: Theme.overviewClientRowHeight)
         .background(isSelected ? Theme.sidebarSelection : (hovered ? Theme.rowHover : Color.clear))
-        .overlay {
+        .overlay(alignment: .leading) {
             if isSelected {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Theme.focusRing, lineWidth: 1.5)
-                    .padding(.horizontal, 4)
-                    .padding(.vertical, 2)
+                Capsule()
+                    .fill(Theme.accent)
+                    .frame(width: 3, height: 22)
+                    .padding(.leading, 6)
             }
         }
         .contentShape(Rectangle())

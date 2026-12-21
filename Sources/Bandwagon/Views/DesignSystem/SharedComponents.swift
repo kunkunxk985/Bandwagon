@@ -450,10 +450,10 @@ extension View {
             .overlay(shape.strokeBorder(Theme.hairline, lineWidth: 1))
     }
 
-    /// Insets for a `PageHeader` sitting above a page's scroll view.
+    /// Insets for a `PageHeader` sitting above a full-bleed page scroll view.
     func pageHeaderInsets() -> some View {
         padding(.horizontal, Theme.pagePadding)
-            .padding(.top, 4)
+            .padding(.top, Theme.topChromeClearance)
             .padding(.bottom, 18)
     }
 }
