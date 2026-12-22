@@ -34,12 +34,10 @@ struct Panel<Content: View>: View {
     }
 }
 
-/// The panel material: gradient fill, border, top highlight edge and the
-/// two-layer shadow. The shadow rides on the background shape only, so
-/// panel content never casts its own.
+/// Clean flat card surface: pure white in Light mode, calm dark grey in Dark mode,
+/// zero heavy drop shadow, separated from the canvas solely by a 1px neutral border.
 private struct PanelSurface: ViewModifier {
     var background: AnyShapeStyle?
-    @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous)
@@ -49,17 +47,8 @@ private struct PanelSurface: ViewModifier {
                 .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
         } else {
             content
-                .background {
-                    shape.fill(Theme.panelGradient)
-                        .shadow(color: Theme.panelShadowContact, radius: 2, y: 1)
-                        .shadow(
-                            color: Theme.panelShadowAmbient,
-                            radius: colorScheme == .dark ? 24 : 20,
-                            y: colorScheme == .dark ? 10 : 8
-                        )
-                }
+                .background(Theme.surface, in: shape)
                 .overlay(shape.strokeBorder(Theme.border, lineWidth: 1))
-                .overlay(shape.strokeBorder(Theme.panelHighlight, lineWidth: 1))
         }
     }
 }
@@ -262,7 +251,7 @@ private struct FilledButtonBody<Label: View>: View {
             .shadow(color: shadowColor, radius: shadowRadius, y: pressing ? 0 : 1)
             .contentShape(shape)
             .scaleEffect(pressing && !reduceMotion ? 0.985 : 1)
-            .opacity(isEnabled ? 1 : 0.42)
+            .opacity(isEnabled || kind == .primary ? 1 : 0.42)
             .animation(.easeOut(duration: 0.12), value: hovered)
             .animation(
                 reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.9),
@@ -273,7 +262,7 @@ private struct FilledButtonBody<Label: View>: View {
 
     private var textColor: Color {
         switch kind {
-        case .primary: .white
+        case .primary: isEnabled ? .white : Theme.tertiaryText
         case .secondary: .primary
         case .destructive: Theme.pillDangerText
         }
@@ -282,7 +271,7 @@ private struct FilledButtonBody<Label: View>: View {
     private var fill: AnyShapeStyle {
         switch kind {
         case .primary:
-            AnyShapeStyle(Theme.primaryGradient)
+            isEnabled ? AnyShapeStyle(Theme.primaryGradient) : AnyShapeStyle(Theme.controlSurface)
         case .secondary:
             AnyShapeStyle(
                 pressing ? Theme.controlSurfacePressed
@@ -313,6 +302,8 @@ private struct FilledButtonBody<Label: View>: View {
         case .primary:
             if isEnabled {
                 shape.strokeBorder(Theme.primaryHighlight, lineWidth: 1)
+            } else {
+                shape.strokeBorder(Theme.controlBorder, lineWidth: 1)
             }
         case .secondary:
             shape.strokeBorder(Theme.controlBorder, lineWidth: 1)

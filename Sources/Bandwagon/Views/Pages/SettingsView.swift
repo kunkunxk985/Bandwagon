@@ -1,12 +1,16 @@
 import AppKit
 import SwiftUI
 
-/// Minimalist Gemini-style Settings page:
-/// - Flat, stable-height grouped rows with monochrome SF Symbols (zero colored
-///   icon tiles, zero nested borders, zero in-place accordions).
-/// - Connection rows show a lightweight `登录` button when unconnected, or a
-///   green status dot + single-line desensitized summary + `管理 ›` when
-///   connected, opening centered native macOS `.sheet` modals.
+/// Minimalist macOS-native Settings page:
+/// - `PageHeader(title: "设置").pageHeaderInsets()` shares the exact same top-left
+///   coordinate baseline (`leading = 28pt`, `top = 52pt`, `24pt semibold`) as Overview,
+///   Server, and Clients so switching tabs never jumps.
+/// - Form sections below are capped at `640pt` (`Theme.settingsColumnWidth`) and
+///   left-aligned along the exact same `28pt` axis as the page title.
+/// - Pure white cards (`#FFFFFF` on `#F5F5F7` in Light mode, `#1E2025` on `#0B0C0E`
+///   in Dark mode) with `1px` `Theme.border` (`opacity 0.08`) and zero outer shadows.
+/// - Strictly one standard macOS control per row (standard native `.switch` toggles
+///   for Menu Bar and Automatic Updates, soft neutral appearance segmented control).
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -37,26 +41,29 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PageHeader(title: "设置")
+                    .pageHeaderInsets()
 
-                if hasTopBanner {
-                    bannersSection
-                        .padding(.top, 16)
+                VStack(alignment: .leading, spacing: 0) {
+                    if hasTopBanner {
+                        bannersSection
+                            .padding(.bottom, Theme.groupedSectionSpacing)
+                    }
+
+                    sectionHeading("连接")
+                    connectionGroup
+
+                    sectionHeading("偏好")
+                        .padding(.top, Theme.groupedSectionSpacing)
+                    preferenceGroup
                 }
-
-                sectionHeading("连接")
-                    .padding(.top, hasTopBanner ? Theme.groupedSectionSpacing : 18)
-                connectionGroup
-
-                sectionHeading("偏好")
-                    .padding(.top, Theme.groupedSectionSpacing)
-                preferenceGroup
+                .frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)
+                .padding(.horizontal, Theme.pagePadding)
+                .padding(.bottom, Theme.pagePadding)
             }
-            .padding(.top, Theme.topChromeClearance)
-            .padding(.bottom, Theme.pagePadding)
-            .frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)
-            .padding(.horizontal, Theme.pagePadding)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .scrollEdgeEffectHidden(for: .top)
+        .ignoresSafeArea(.container, edges: .top)
         .navigationTitle("设置")
         .focusedSceneValue(
             \.settingsSave,
@@ -120,7 +127,7 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - Preference Group
+    // MARK: - Preference Group (Strictly 1 Native Control Per Row)
 
     private var preferenceGroup: some View {
         flatGroupedCard {
@@ -130,40 +137,21 @@ struct SettingsView: View {
             rowDivider
             menuBarRow
             rowDivider
+            autoUpdateRow
+            rowDivider
             softwareUpdateRow
         }
     }
 
     private var refreshRow: some View {
         monochromeRow(title: "自动刷新", icon: "arrow.clockwise") {
-            Picker("自动刷新", selection: $draft.refreshSeconds) {
-                ForEach(AppSettings.refreshChoices, id: \.self) { seconds in
-                    Text(refreshLabel(seconds)).tag(seconds)
-                }
-            }
-            .labelsHidden()
-            .focusEffectDisabled()
-            .frame(width: 124, height: Theme.controlHeight)
+            RefreshIntervalPicker(selection: $draft.refreshSeconds, labelForSeconds: refreshLabel)
         }
     }
 
     private var appearanceRow: some View {
         monochromeRow(title: "外观", icon: "circle.lefthalf.filled") {
-            Picker("模式", selection: appearanceSelection) {
-                Image(systemName: "sun.max")
-                    .accessibilityLabel("浅色")
-                    .tag(AppearanceMode.light)
-                Image(systemName: "moon")
-                    .accessibilityLabel("深色")
-                    .tag(AppearanceMode.dark)
-                Image(systemName: "display")
-                    .accessibilityLabel("跟随系统")
-                    .tag(AppearanceMode.system)
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .focusEffectDisabled()
-            .frame(width: 136, height: Theme.controlHeight)
+            NeutralAppearancePicker(selection: appearanceSelection)
         }
     }
 
@@ -176,13 +164,29 @@ struct SettingsView: View {
             Toggle("在菜单栏显示", isOn: $showMenuBar)
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.regular)
                 .focusEffectDisabled()
         }
         .padding(.horizontal, Theme.groupedRowHorizontalPadding)
         .frame(minHeight: Theme.groupedRowHeight)
         .contentShape(Rectangle())
         .onTapGesture { showMenuBar.toggle() }
+    }
+
+    private var autoUpdateRow: some View {
+        HStack(spacing: 12) {
+            monochromeGlyph("arrow.triangle.2.circlepath")
+            Text("自动检查并安装更新")
+                .font(Theme.ui(14, weight: .medium))
+            Spacer(minLength: 12)
+            Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .focusEffectDisabled()
+        }
+        .padding(.horizontal, Theme.groupedRowHorizontalPadding)
+        .frame(minHeight: Theme.groupedRowHeight)
+        .contentShape(Rectangle())
+        .onTapGesture { draft.autoUpdate.toggle() }
     }
 
     private var softwareUpdateRow: some View {
@@ -199,13 +203,6 @@ struct SettingsView: View {
             }
 
             Spacer(minLength: 12)
-
-            Toggle("自动检查并安装更新", isOn: $draft.autoUpdate)
-                .toggleStyle(.checkbox)
-                .controlSize(.small)
-                .font(Theme.ui(12))
-                .foregroundStyle(Theme.secondaryText)
-                .focusEffectDisabled()
 
             if updateCenter.isBusy {
                 ProgressView()
@@ -349,12 +346,17 @@ struct SettingsView: View {
         }
         switch updateCenter.phase {
         case .upToDate:
-            return "已是最新版本"
+            return "已是最新版本（\(currentVersionString)）"
         case .failed(let message):
             return message
         case .idle, .checking, .downloading, .installing, .available:
-            return draft.autoUpdate ? "自动检查并安装新版本已开启" : "当前仅手动检查新版本"
+            return "当前版本 \(currentVersionString)"
         }
+    }
+
+    private var currentVersionString: String {
+        let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "5.3"
+        return "v\(short)"
     }
 
     private var updateSubtitleColor: Color {
@@ -406,9 +408,126 @@ struct SettingsView: View {
     }
 }
 
-/// Single-line connection summary row in Settings:
-/// - Unconnected: monochrome icon + title on left, lightweight `登录` button on right.
-/// - Connected: monochrome icon + title on left, green dot + desensitized summary + `管理 ›` on right.
+/// Soft neutral white/light-grey sliding appearance segmented control.
+private struct NeutralAppearancePicker: View {
+    @Binding var selection: AppearanceMode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private struct Segment: Identifiable {
+        let mode: AppearanceMode
+        let title: String
+        let icon: String
+        var id: AppearanceMode { mode }
+    }
+
+    private let segments: [Segment] = [
+        Segment(mode: .light, title: "浅色", icon: "sun.max"),
+        Segment(mode: .dark, title: "深色", icon: "moon"),
+        Segment(mode: .system, title: "系统", icon: "display"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(segments) { segment in
+                let active = selection == segment.mode
+                let thumbShape = RoundedRectangle(cornerRadius: 6.5, style: .continuous)
+                Button {
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.24, dampingFraction: 0.88)) {
+                        selection = segment.mode
+                    }
+                } label: {
+                    HStack(spacing: 4.5) {
+                        Image(systemName: segment.icon)
+                            .font(.system(size: 11, weight: active ? .semibold : .regular))
+                        Text(segment.title)
+                            .font(Theme.ui(12, weight: active ? .semibold : .medium))
+                    }
+                    .foregroundStyle(active ? Color.primary : Theme.secondaryText)
+                    .padding(.horizontal, 9)
+                    .frame(height: 24)
+                    .background {
+                        if active {
+                            thumbShape
+                                .fill(Theme.segmentedSelected)
+                                .shadow(color: Theme.controlShadow, radius: 1.5, y: 0.5)
+                        }
+                    }
+                    .overlay {
+                        if active {
+                            thumbShape.strokeBorder(Theme.border, lineWidth: 0.8)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .focusEffectDisabled()
+                .accessibilityLabel("外观：\(segment.title)")
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+        }
+        .padding(3)
+        .background(
+            Theme.segmentedTrack,
+            in: RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8.5, style: .continuous)
+                .strokeBorder(Theme.hairline, lineWidth: 1)
+        )
+    }
+}
+
+/// Clean neutral dropdown pill for automatic refresh cadence.
+private struct RefreshIntervalPicker: View {
+    @Binding var selection: Int
+    let labelForSeconds: (Int) -> String
+
+    @State private var hovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Menu {
+            ForEach(AppSettings.refreshChoices, id: \.self) { seconds in
+                Button {
+                    selection = seconds
+                } label: {
+                    if selection == seconds {
+                        Label(labelForSeconds(seconds), systemImage: "checkmark")
+                    } else {
+                        Text(labelForSeconds(seconds))
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text(labelForSeconds(selection))
+                    .font(Theme.ui(12.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(Theme.tertiaryText)
+            }
+            .padding(.horizontal, 11)
+            .frame(height: 28)
+            .background(
+                hovered ? Theme.controlSurfaceHover : Theme.controlSurface,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Theme.controlBorder, lineWidth: 1)
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .focusEffectDisabled()
+        .onHover { hovered = $0 }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovered)
+        .accessibilityLabel("自动刷新频率")
+    }
+}
+
+/// Single-line connection summary row in Settings.
 private struct ConnectionSummaryRow: View {
     let title: String
     let icon: String

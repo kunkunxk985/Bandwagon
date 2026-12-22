@@ -58,9 +58,9 @@ struct CanvasStatusCapsule: View {
                             .monospacedDigit()
                             .lineLimit(1)
                     }
-                    .padding(.leading, 11)
-                    .padding(.trailing, 7)
-                    .frame(height: 28)
+                    .padding(.leading, 10)
+                    .padding(.trailing, 6)
+                    .frame(height: 26)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -74,7 +74,7 @@ struct CanvasStatusCapsule: View {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(refreshHovered ? Color.primary : Theme.secondaryText)
-                        .frame(width: 26, height: 28)
+                        .frame(width: 24, height: 26)
                         .background(
                             refreshHovered ? Theme.rowHover : Color.clear,
                             in: Circle()
@@ -87,11 +87,10 @@ struct CanvasStatusCapsule: View {
                 .onHover { refreshHovered = $0 }
                 .help("刷新 (⌘R)")
                 .accessibilityLabel("刷新")
-                .padding(.trailing, 4)
+                .padding(.trailing, 3)
             }
             .background(Theme.surface, in: Capsule())
             .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
-            .shadow(color: Theme.panelShadowContact, radius: 3, y: 1)
         }
     }
 

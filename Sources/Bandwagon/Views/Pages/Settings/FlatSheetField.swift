@@ -2,9 +2,8 @@ import SwiftUI
 
 /// Flat, borderless-container input field for centered connection Modal Sheets.
 ///
-/// Avoids nested Russian-doll boxes: renders a quiet label directly above a
-/// single recessed field surface with Roman IME protection and a clean single
-/// focus stroke.
+/// Uses native `NSTextField` placeholder rendering inside `RomanCredentialField`
+/// so the I-beam caret and placeholder glyph origin match exactly.
 struct FlatSheetField: View {
     let label: String
     let placeholder: String
@@ -20,22 +19,14 @@ struct FlatSheetField: View {
                 .font(Theme.ui(12.5, weight: .medium))
                 .foregroundStyle(Theme.secondaryText)
 
-            ZStack(alignment: .leading) {
-                if text.isEmpty {
-                    Text(placeholder)
-                        .font(Theme.ui(13))
-                        .foregroundStyle(Theme.tertiaryText)
-                        .allowsHitTesting(false)
-                }
-
-                RomanCredentialField(
-                    label,
-                    text: $text,
-                    isSecure: isSecure,
-                    isFocused: $focused
-                )
-            }
-            .padding(.horizontal, 12)
+            RomanCredentialField(
+                label,
+                text: $text,
+                placeholder: placeholder,
+                isSecure: isSecure,
+                isFocused: $focused
+            )
+            .padding(.horizontal, 11)
             .frame(height: Theme.sheetFieldHeight)
             .background(Theme.sheetFieldFill, in: shape)
             .overlay(

@@ -1,15 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// Design tokens. Aligns with Gemini macOS native dark minimalist visual
-/// language while preserving the contrast-verified surface ladder pinned by
-/// `ContrastRegression`.
+/// Design tokens.
+/// - Dark mode: Gemini macOS deep obsidian ladder (`#0B0C0E` → `#1E2025` → `#282A30`).
+/// - Light mode: macOS native cool-neutral hierarchy (`#F5F5F7` canvas → pure white
+///   `#FFFFFF` cards with 1px `opacity 0.08` neutral borders, cool-neutral translucent sidebar),
+///   completely free of warm yellow/beige tints or heavy shadows.
 enum Theme {
     // MARK: Colour
 
-    /// The one action colour. Links, active meters, primary modal actions.
     static let accent = dynamic(light: 0x2F6BEB, dark: 0x5B8DF6)
-    /// Second data series (download).
     static let series2 = dynamic(light: 0x14A39A, dark: 0x3CC7BC)
 
     static let success = dynamic(light: 0x1E9E5A, dark: 0x3DC47E)
@@ -23,23 +23,23 @@ enum Theme {
     static let pillDangerText = dynamic(light: 0xB3261E, dark: 0xF26B6B)
     static let pillAccentText = dynamic(light: 0x1F56C9, dark: 0x7FA8F8)
 
-    /// Window canvas behind the panels.
-    static let canvas = dynamic(light: 0xF1EDE3, dark: 0x0B0C0E, lightContrast: 0xE4DDD2, darkContrast: 0x0B0C0E)
-    /// Panel fill.
+    /// Window canvas behind the panels: macOS native cool light `#F5F5F7`, deep obsidian `#0B0C0E` in dark.
+    static let canvas = dynamic(light: 0xF5F5F7, dark: 0x0B0C0E, lightContrast: 0xE8EAEF, darkContrast: 0x0B0C0E)
+    /// Panel fill: pure white `#FFFFFF` in light, `#1E2025` in dark.
     static let surface = dynamic(light: 0xFFFFFF, dark: 0x1E2025)
-    /// Floating fill (inspector, status popover, modal sheet surface).
-    static let elevated = dynamic(light: 0xF3EEE6, dark: 0x282A30)
-    /// Panel border and table rules.
-    static let border = adaptiveOpacity(light: 0.10, dark: 0.12, lightContrast: 0.20, darkContrast: 0.24)
+    /// Floating fill (inspector, status popover, modal sheet): cool off-white / `#282A30`.
+    static let elevated = dynamic(light: 0xF8F9FB, dark: 0x282A30)
+    /// Panel border and table rules: 1px ultra-subtle neutral border (`opacity 0.08`).
+    static let border = adaptiveOpacity(light: 0.08, dark: 0.08, lightContrast: 0.18, darkContrast: 0.22)
     /// Separators inside a panel and full-height sidebar divider.
-    static let hairline = adaptiveOpacity(light: 0.08, dark: 0.10, lightContrast: 0.16, darkContrast: 0.20)
+    static let hairline = adaptiveOpacity(light: 0.065, dark: 0.08, lightContrast: 0.15, darkContrast: 0.20)
     /// Track behind bars and meters; also hover and inset fills.
-    static let fill = adaptiveOpacity(light: 0.08, dark: 0.08, lightContrast: 0.14, darkContrast: 0.14)
+    static let fill = adaptiveOpacity(light: 0.065, dark: 0.08, lightContrast: 0.13, darkContrast: 0.14)
 
     // MARK: Material layer
 
     static let panelGradientTop = dynamic(light: 0xFFFFFF, dark: 0x26282D)
-    static let panelGradientBottom = dynamic(light: 0xFAFAFC, dark: 0x1C1E23)
+    static let panelGradientBottom = dynamic(light: 0xFCFCFE, dark: 0x1C1E23)
     static let panelGradient = LinearGradient(
         stops: [
             .init(color: panelGradientTop, location: 0),
@@ -54,23 +54,23 @@ enum Theme {
         ],
         startPoint: .top, endPoint: .bottom
     )
-    static let panelShadowContact = dynamicAlpha(light: 0x000000, lightAlpha: 0.05, dark: 0x000000, darkAlpha: 0.28)
-    static let panelShadowAmbient = dynamicAlpha(light: 0x000000, lightAlpha: 0.06, dark: 0x000000, darkAlpha: 0.16)
-    static let insetSurface = dynamic(light: 0xE9EBF0, dark: 0x24262B, lightContrast: 0xDFE2E9, darkContrast: 0x2C2E34)
-    static let rowHover = adaptiveOpacity(light: 0.05, dark: 0.06, lightContrast: 0.10, darkContrast: 0.11)
-    static let rowPressed = adaptiveOpacity(light: 0.075, dark: 0.09, lightContrast: 0.14, darkContrast: 0.16)
+    static let panelShadowContact = dynamicAlpha(light: 0x000000, lightAlpha: 0.035, dark: 0x000000, darkAlpha: 0.28)
+    static let panelShadowAmbient = dynamicAlpha(light: 0x000000, lightAlpha: 0.04, dark: 0x000000, darkAlpha: 0.16)
+    static let insetSurface = dynamic(light: 0xEFEFF4, dark: 0x24262B, lightContrast: 0xE2E4EC, darkContrast: 0x2C2E34)
+    static let rowHover = adaptiveOpacity(light: 0.04, dark: 0.06, lightContrast: 0.09, darkContrast: 0.11)
+    static let rowPressed = adaptiveOpacity(light: 0.07, dark: 0.09, lightContrast: 0.13, darkContrast: 0.16)
     static let statusBarUnderlay = dynamicAlpha(
-        light: 0xD9DEE6, lightAlpha: 1, dark: 0x282A30, darkAlpha: 0.55,
-        lightContrast: 0xCBD2DE, lightContrastAlpha: 1,
+        light: 0xD8DCE3, lightAlpha: 1, dark: 0x282A30, darkAlpha: 0.55,
+        lightContrast: 0xC8CED8, lightContrastAlpha: 1,
         darkContrast: 0x282A30, darkContrastAlpha: 0.55
     )
 
     // MARK: Control material
 
-    static let controlSurface = dynamic(light: 0xEFF0F2, dark: 0x2E3034, lightContrast: 0xE6E7EA, darkContrast: 0x36383E)
-    static let controlSurfaceHover = dynamic(light: 0xE6E7EA, dark: 0x34363B)
-    static let controlSurfacePressed = dynamic(light: 0xDEDFE3, dark: 0x2A2C30)
-    static let controlBorder = adaptiveOpacity(light: 0.10, dark: 0.14, lightContrast: 0.20, darkContrast: 0.26)
+    static let controlSurface = dynamic(light: 0xF0F1F5, dark: 0x2E3034, lightContrast: 0xE5E7ED, darkContrast: 0x36383E)
+    static let controlSurfaceHover = dynamic(light: 0xE7E9EF, dark: 0x34363B)
+    static let controlSurfacePressed = dynamic(light: 0xDFE1E8, dark: 0x2A2C30)
+    static let controlBorder = adaptiveOpacity(light: 0.09, dark: 0.14, lightContrast: 0.19, darkContrast: 0.26)
     static let controlHighlight = LinearGradient(
         stops: [
             .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.80, dark: 0xFFFFFF, darkAlpha: 0.12), location: 0),
@@ -78,7 +78,7 @@ enum Theme {
         ],
         startPoint: .top, endPoint: .bottom
     )
-    static let controlShadow = dynamicAlpha(light: 0x000000, lightAlpha: 0.07, dark: 0x000000, darkAlpha: 0.22)
+    static let controlShadow = dynamicAlpha(light: 0x000000, lightAlpha: 0.06, dark: 0x000000, darkAlpha: 0.22)
     static let primaryGradientTop = dynamic(light: 0x356FEC, dark: 0x3C68DA)
     static let primaryGradientBottom = dynamic(light: 0x2B62D8, dark: 0x2752C2)
     static let primaryGradient = LinearGradient(
@@ -97,8 +97,9 @@ enum Theme {
         startPoint: .top, endPoint: .bottom
     )
     static let primaryShadow = dynamicAlpha(light: 0x000000, lightAlpha: 0.10, dark: 0x000000, darkAlpha: 0.24)
-    static let segmentedTrack = adaptiveOpacity(light: 0.075, dark: 0.07, lightContrast: 0.13, darkContrast: 0.13)
-    static let segmentedSelected = dynamic(light: 0xFFFFFF, dark: 0x34363D)
+    /// Neutral segmented track & soft white / lifted-slate thumb (no saturated system-blue slab).
+    static let segmentedTrack = dynamic(light: 0xEDEEF2, dark: 0x25272D, lightContrast: 0xE2E4EA, darkContrast: 0x22242A)
+    static let segmentedSelected = dynamic(light: 0xFFFFFF, dark: 0x363942)
     static let focusRing = accent.opacity(0.85)
 
     // MARK: Icon chips
@@ -147,21 +148,24 @@ enum Theme {
         startPoint: .top, endPoint: .bottom
     )
 
-    // MARK: Gemini Minimalist Sidebar & Modal Sheet Tokens
+    // MARK: Gemini Cool-Neutral Sidebar & Modal Sheet Tokens
 
-    /// Full-height seamless sidebar surface: sits subtly above the main canvas
-    /// without needing any horizontal titlebar or footer line.
-    static let sidebarBackdrop = dynamic(light: 0xEAE5DB, dark: 0x131417, lightContrast: 0xDDD6C9, darkContrast: 0x131417)
-    /// Soft neutral grey rounded capsule fill for active sidebar rows (replaces
-    /// the old blue outline & blue wash on sidebar navigation items).
-    static let sidebarNeutralSelection = adaptiveOpacity(light: 0.08, dark: 0.10, lightContrast: 0.14, darkContrast: 0.16)
+    /// Translucent cool-neutral tint layered over native `.sidebar` material in Light mode,
+    /// and deep charcoal `#131417` in Dark mode, separating cleanly from `#F5F5F7` / `#0B0C0E`.
+    static let sidebarBackdrop = dynamicAlpha(
+        light: 0xEBEDF2, lightAlpha: 0.78,
+        dark: 0x131417, darkAlpha: 0.94,
+        lightContrast: 0xE2E5EC, lightContrastAlpha: 0.88,
+        darkContrast: 0x131417, darkContrastAlpha: 0.96
+    )
+    /// Soft neutral rounded capsule fill for active sidebar rows: cool neutral wash, zero blue border.
+    static let sidebarNeutralSelection = adaptiveOpacity(light: 0.065, dark: 0.095, lightContrast: 0.12, darkContrast: 0.16)
     /// Subtle neutral hover wash on unselected sidebar rows.
-    static let sidebarNeutralHover = adaptiveOpacity(light: 0.045, dark: 0.055, lightContrast: 0.09, darkContrast: 0.10)
-    /// Flat recessed input field fill inside centered Modal Sheets (no nested container borders).
-    static let sheetFieldFill = dynamic(light: 0xEFEFF3, dark: 0x17191E, lightContrast: 0xE5E6EC, darkContrast: 0x14161B)
+    static let sidebarNeutralHover = adaptiveOpacity(light: 0.038, dark: 0.055, lightContrast: 0.08, darkContrast: 0.10)
+    /// Flat recessed input field fill inside centered Modal Sheets.
+    static let sheetFieldFill = dynamic(light: 0xF2F3F7, dark: 0x17191E, lightContrast: 0xE8EAF0, darkContrast: 0x14161B)
 
-    /// Accent wash kept for non-sidebar selections (client table selected row wash, quick switcher).
-    static let sidebarSelection = dynamicAlpha(light: 0x2F6BEB, lightAlpha: 0.12, dark: 0x5B8DF6, darkAlpha: 0.16)
+    static let sidebarSelection = dynamicAlpha(light: 0x2F6BEB, lightAlpha: 0.11, dark: 0x5B8DF6, darkAlpha: 0.16)
     static let sidebarHighlight = LinearGradient(
         stops: [
             .init(color: dynamicAlpha(light: 0xFFFFFF, lightAlpha: 0.50, dark: 0xFFFFFF, darkAlpha: 0.08), location: 0),
@@ -169,12 +173,17 @@ enum Theme {
         ],
         startPoint: .top, endPoint: .bottom
     )
-    static let sidebarPressed = adaptiveOpacity(light: 0.11, dark: 0.12, lightContrast: 0.17, darkContrast: 0.18)
+    static let sidebarPressed = adaptiveOpacity(light: 0.10, dark: 0.12, lightContrast: 0.16, darkContrast: 0.18)
 
     static let secondaryText = dynamic(light: 0x595959, dark: 0xC6C6C6, lightContrast: 0x4A4A4A, darkContrast: 0xDEDEDE)
     static let tertiaryText = dynamic(light: 0x686868, dark: 0x9F9F9F, lightContrast: 0x525252, darkContrast: 0xBDBDBD)
 
-    // MARK: Altitude gradients
+    // MARK: Cohesive Slate-Blue Chart Series
+
+    /// Deep slate blue for Download bars & lines (replaces clashing high-saturation cyan).
+    static let chartDownload = dynamic(light: 0x2E5077, dark: 0x6B93C0)
+    /// Soft light grey-blue for Upload bars & lines (same hue family, calm secondary step).
+    static let chartUpload = dynamic(light: 0xA3B8CC, dark: 0x465A70)
 
     private static let altitudeHeroStops: [(light: UInt32, dark: UInt32)] = [
         (0x64C5FC, 0x1C458E),
@@ -190,8 +199,8 @@ enum Theme {
         startPoint: .top, endPoint: .bottom
     )
 
-    static let downloadArea = areaGradient(light: 0x14A39A, dark: 0x3CC7BC, lightOpacity: 0.18, darkOpacity: 0.35)
-    static let uploadArea = areaGradient(light: 0x2F6BEB, dark: 0x5B8DF6, lightOpacity: 0.18, darkOpacity: 0.35)
+    static let downloadArea = areaGradient(light: 0x2E5077, dark: 0x6B93C0, lightOpacity: 0.16, darkOpacity: 0.28)
+    static let uploadArea = areaGradient(light: 0xA3B8CC, dark: 0x465A70, lightOpacity: 0.16, darkOpacity: 0.24)
 
     private static func areaGradient(light: UInt32, dark: UInt32, lightOpacity: CGFloat, darkOpacity: CGFloat) -> LinearGradient {
         let top = Color(nsColor: NSColor(name: nil) { appearance in
@@ -271,17 +280,19 @@ enum Theme {
     }
 
     static let pagePadding: CGFloat = 28
-    /// Top clearance on full-bleed canvases under `.hiddenTitleBar`, keeping page
-    /// titles clear of the top-left traffic lights / expand toggle and top-right status capsule.
-    static let topChromeClearance: CGFloat = 46
+    /// Top inset aligning custom top-bar controls and the floating status capsule
+    /// along the traffic-light centerline with zero clipping.
+    static let topBarInset: CGFloat = 11
+    static let topChromeClearance: CGFloat = 52
     static let sidebarWidth: CGFloat = 216
     static let groupedRowHeight: CGFloat = 50
-    static let groupedSubtitleRowHeight: CGFloat = 62
+    static let groupedSubtitleRowHeight: CGFloat = 60
     static let groupedRowHorizontalPadding: CGFloat = 16
     static let groupedDividerLeading: CGFloat = 44
-    static let groupedSectionSpacing: CGFloat = 22
+    static let groupedSectionSpacing: CGFloat = 24
     static let groupedHeadingSpacing: CGFloat = 8
     static let insetRadius: CGFloat = 10
+    /// Maximum form width on Settings (640pt), left-aligned along the page header axis.
     static let settingsColumnWidth: CGFloat = 640
     static let connectionSheetWidth: CGFloat = 440
     static let onboardingColumnWidth: CGFloat = 560
@@ -291,7 +302,7 @@ enum Theme {
     static let quickSwitcherWidth: CGFloat = 520
     static let clientTableHeaderHeight: CGFloat = 38
     static let clientTableRowHeight: CGFloat = 54
-    static let overviewClientRowHeight: CGFloat = 52
+    static let overviewClientRowHeight: CGFloat = 44
     static let pageHeaderHeight: CGFloat = 112
     static let gap: CGFloat = 16
 

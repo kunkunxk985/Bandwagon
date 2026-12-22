@@ -62,6 +62,8 @@ struct ClientsView: View {
                 listContent
             }
         }
+        .scrollEdgeEffectHidden(for: .top)
+        .ignoresSafeArea(.container, edges: .top)
         .navigationTitle("客户端")
         .focusable()
         .focusEffectDisabled()

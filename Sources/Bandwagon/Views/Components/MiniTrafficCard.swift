@@ -4,14 +4,8 @@ struct MiniTrafficCard: View {
     let points: [HistoryPoint]
     var onOpen: (() -> Void)? = nil
 
-    /// One derivation per frame, not one per read: this card's footer and its
-    /// two bar rows touched the buckets ten times, and each touch rebuilt a
-    /// 2,000-entry sample array.
     @State private var sampleCache = TrafficSampleCache()
-    /// Measured height of the plot area. The bars scale to whatever the card was
-    /// stretched to, so extra row height becomes a taller chart rather than padding.
-    @State private var plotHeight: CGFloat = 116
-    /// Hovered day bucket for instant per-day inspection right on the overview card.
+    @State private var plotHeight: CGFloat = 132
     @State private var hoveredDay: Date?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -39,19 +33,17 @@ struct MiniTrafficCard: View {
         max(1, buckets.map { max($0.inbound, $0.outbound) }.max() ?? 0)
     }
 
-    /// Axis ceiling rounded to a whole step; bars scale to it so the
-    /// labels (ceiling, half, zero) are round figures.
+    /// Tighter nice axis ceiling (~8% headroom snapped to refined steps) so the
+    /// tallest bar occupies the plot height cleanly instead of leaving a deep blank
+    /// band below a coarse 200 GB jump.
     private var axisMaximum: Double {
-        TrafficChartData.niceAxisMaximum(Double(maxValue))
+        Self.compactAxisMaximum(Double(maxValue))
     }
 
     private var dayTotal: Int {
         buckets.reduce(0) { saturatingAdd($0, saturatingAdd($1.inbound, $1.outbound)) }
     }
 
-    /// Busiest single day in the window, combined directions. The footer
-    /// used to repeat the hero's 今日/日均; peak and week total are the
-    /// figures this card can add instead (Batch H).
     private var peakDay: DailyBucket? {
         buckets.max {
             saturatingAdd($0.inbound, $0.outbound) < saturatingAdd($1.inbound, $1.outbound)
@@ -60,7 +52,7 @@ struct MiniTrafficCard: View {
 
     var body: some View {
         Panel(padding: 20, fillsHeight: true) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 12) {
                 header
                 bars
                 CardDivider()
@@ -70,7 +62,7 @@ struct MiniTrafficCard: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 8) {
             PanelHeader(title: "近 7 天流量") {
                 if let onOpen {
                     PanelLink(title: "流量趋势", action: onOpen)
@@ -81,30 +73,24 @@ struct MiniTrafficCard: View {
                 if let bucket = hoveredBucket {
                     Text(dayLabel(bucket.day))
                         .font(Theme.ui(12, weight: .semibold))
-                        .foregroundStyle(Theme.accent)
-                    legend("下载", value: bucket.inbound, color: Theme.series2)
-                    legend("上传", value: bucket.outbound, color: Theme.accent, dashed: true)
+                        .foregroundStyle(.primary)
+                    legend("下载", value: bucket.inbound, color: Theme.chartDownload)
+                    legend("上传", value: bucket.outbound, color: Theme.chartUpload)
                 } else {
-                    legend("下载", value: inboundTotal, color: Theme.series2)
-                    legend("上传", value: outboundTotal, color: Theme.accent, dashed: true)
+                    legend("下载", value: inboundTotal, color: Theme.chartDownload)
+                    legend("上传", value: outboundTotal, color: Theme.chartUpload)
                 }
                 Spacer(minLength: 0)
             }
         }
     }
 
-    private func legend(_ title: String, value: Int, color: Color, dashed: Bool = false) -> some View {
+    /// Solid circle dot swatch for both Download and Upload (no hollow box).
+    private func legend(_ title: String, value: Int, color: Color) -> some View {
         HStack(spacing: 6) {
-            // A miniature of the bars below, not a line sample: the legend
-            // should speak the chart's own language (Batch J). Upload keeps
-            // its dashed identity as a hollow swatch.
-            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                .fill(dashed ? color.opacity(0.35) : color)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .strokeBorder(color, lineWidth: dashed ? 1 : 0)
-                )
-                .frame(width: 10, height: 10)
+            Circle()
+                .fill(color)
+                .frame(width: 7.5, height: 7.5)
             Text(title)
                 .font(Theme.label)
                 .foregroundStyle(Theme.secondaryText)
@@ -124,18 +110,16 @@ struct MiniTrafficCard: View {
                     Rectangle()
                         .fill(Theme.hairline)
                         .frame(height: 1)
-                    // Half-height gridline so bar heights have a reference
-                    // besides the axis labels (Batch J).
                     Rectangle()
                         .fill(Theme.hairline.opacity(0.7))
                         .frame(height: 1)
                         .offset(y: -plotHeight / 2)
-                    HStack(alignment: .bottom, spacing: 8) {
+                    HStack(alignment: .bottom, spacing: 6) {
                         ForEach(buckets) { bucket in
                             let isHovered = hoveredBucket?.id == bucket.id
-                            HStack(alignment: .bottom, spacing: 4) {
-                                bar(height: barHeight(bucket.inbound), color: Theme.series2, highlighted: isToday(bucket.day))
-                                bar(height: barHeight(bucket.outbound), color: Theme.accent, highlighted: isToday(bucket.day))
+                            HStack(alignment: .bottom, spacing: 3) {
+                                bar(height: barHeight(bucket.inbound), color: Theme.chartDownload)
+                                bar(height: barHeight(bucket.outbound), color: Theme.chartUpload)
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                             .padding(.horizontal, 2)
@@ -161,22 +145,16 @@ struct MiniTrafficCard: View {
                     }
                     .frame(height: plotHeight, alignment: .bottom)
                 }
-                // minHeight holds the chart at its original size when the card is not in a
-                // row to fill — alone in a ScrollView the proposal is unbounded, and
-                // without the floor the plot would collapse to nothing.
-                .frame(minHeight: 116, maxHeight: .infinity, alignment: .bottom)
+                .frame(minHeight: 132, maxHeight: .infinity, alignment: .bottom)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { plotHeight = $0 }
-                // The date is already in each bar's VoiceOver label; reading the row
-                // again would announce every date twice.
+
                 HStack(spacing: 6) {
                     ForEach(buckets) { bucket in
                         let active = hoveredBucket?.id == bucket.id || isToday(bucket.day)
                         Text(dayLabel(bucket.day))
                             .font(Theme.ui(11, weight: active ? .semibold : .medium))
                             .foregroundStyle(
-                                hoveredBucket?.id == bucket.id
-                                    ? AnyShapeStyle(Theme.accent)
-                                    : (isToday(bucket.day) ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Theme.secondaryText))
+                                active ? AnyShapeStyle(Color.primary) : AnyShapeStyle(Theme.secondaryText)
                             )
                             .monospacedDigit()
                             .frame(maxWidth: .infinity)
@@ -187,10 +165,6 @@ struct MiniTrafficCard: View {
         }
     }
 
-    /// Y scale for the mini chart: max, half, and zero in the trend page's
-    /// axis units. The card used to draw bars against nothing, so a short
-    /// today bar read as a collapse in traffic; a scale makes the heights
-    /// legible. Values, not gridlines: the card is too small for both.
     private var yScale: some View {
         VStack(spacing: 0) {
             scaleLabel(TrafficChartData.axisLabel(axisMaximum))
@@ -199,7 +173,7 @@ struct MiniTrafficCard: View {
             Spacer(minLength: 0)
             scaleLabel("0")
         }
-        .frame(width: 40, height: plotHeight, alignment: .trailing)
+        .frame(width: 42, height: plotHeight, alignment: .trailing)
         .accessibilityHidden(true)
     }
 
@@ -240,29 +214,29 @@ struct MiniTrafficCard: View {
         }
     }
 
-    /// Bars rounded only at the top, 10pt wide with a vertical gradient
-    /// (full strength at the cap, easing toward the baseline) so the pair
-    /// reads as one measured column instead of two flat slabs (Batch J).
-    /// The partial current day keeps full colour but gains a ring, so its
-    /// short bar reads as "still counting" rather than faded out.
-    private func bar(height: CGFloat, color: Color, highlighted: Bool) -> some View {
-        UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [color, color.opacity(0.72)],
-                    startPoint: .top, endPoint: .bottom
-                )
-            )
-            .overlay(
-                UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous)
-                    .strokeBorder(color, lineWidth: highlighted ? 1.5 : 0)
-            )
-            .frame(width: 10, height: height)
+    /// Clean, wider 14pt solid slate-blue bars rounded at the top cap.
+    private func bar(height: CGFloat, color: Color) -> some View {
+        UnevenRoundedRectangle(topLeadingRadius: 3.5, topTrailingRadius: 3.5, style: .continuous)
+            .fill(color)
+            .frame(width: 14, height: height)
     }
 
     private func barHeight(_ value: Int) -> CGFloat {
-        let ratio = Double(value) / axisMaximum
+        let ratio = min(1, max(0, Double(value) / axisMaximum))
         return max(3, CGFloat(ratio) * plotHeight)
+    }
+
+    private static func compactAxisMaximum(_ bytes: Double) -> Double {
+        let gib = 1_073_741_824.0
+        let mib = 1_048_576.0
+        let unit = bytes >= gib ? gib : mib
+        let padded = max(1, (bytes * 1.08) / unit)
+        var step = 1.0
+        while step * 10 <= padded { step *= 10 }
+        for multiplier in [1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0] where padded <= step * multiplier {
+            return step * multiplier * unit
+        }
+        return step * 10 * unit
     }
 
     private func isToday(_ date: Date) -> Bool {
@@ -270,8 +244,6 @@ struct MiniTrafficCard: View {
     }
 
     private func dayLabel(_ date: Date) -> String {
-        // The newest bar covers a partial day. Left as a bare date the short bar
-        // reads as a collapse in traffic, so it is named for what it actually is.
         if isToday(date) { return "今日" }
         return DateFormats.string("M/d", date)
     }
