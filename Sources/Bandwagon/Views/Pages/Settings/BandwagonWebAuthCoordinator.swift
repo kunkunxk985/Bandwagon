@@ -4,13 +4,11 @@ import SwiftUI
 import WebKit
 
 /// Ephemeral, non-persistent background `WKWebView` coordinator that signs into
-/// BandwagonHost's official Client Area, steps into KiwiVM `main-exec.php?mode=api`
-/// (handling KiwiVM's `<frameset>` layout and popup/new-window SSO links), and
-/// extracts `(VEID, api_key)` without ever persisting account passwords or cookies.
-///
-/// If 2FA or human verification (Turnstile / reCAPTCHA / image captcha) appears,
-/// publishes `.verificationRequired` so the Modal Sheet smoothly expands the live
-/// web verification area in-place.
+/// BandwagonHost's official Client Area, inspects `/services` (and legacy
+/// `clientarea.php?action=products`), extracts `(VEID, api_key)` directly from
+/// BandwagonHost's official `"Export all services with private API keys"` CSV
+/// endpoint (or via KiwiVM `main-exec.php?mode=api` SSO fallback), and immediately
+/// purges all cookies, DOM, and transient secrets.
 @MainActor
 final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     enum Phase: Equatable {
@@ -36,10 +34,13 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
     private var prewarmed = false
     private var activeAttempt = false
     private var submittedCredentials = false
-    private var visitedServicesPage = false
+    private var visitedExportPage = false
+    private var visitedManageServices = false
+    private var visitedLegacyProducts = false
     private var visitedProductDetails = false
     private var clickedShowKey = false
     private var framesetRetryCount = 0
+    private var servicesRenderRetries = 0
     private var pendingEmail: String?
     private var pendingPassword: String?
     private var timeoutTask: Task<Void, Never>?
@@ -57,8 +58,6 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         self.webView.uiDelegate = self
     }
 
-    /// Pre-warms the hidden non-persistent `WKWebView` against the official login
-    /// page when the sheet opens so TLS + Cloudflare handshake finish ahead of time.
     func prewarm() {
         guard !prewarmed else { return }
         prewarmed = true
@@ -66,8 +65,6 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         webView.load(URLRequest(url: loginMirrors[0], timeoutInterval: 25))
     }
 
-    /// Starts automated sign-in and credential extraction, wiping `password`
-    /// from the caller's state as soon as it is staged for form submission.
     func startLogin(email: String, password: inout String) {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let secret = password
@@ -82,10 +79,13 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         pollTask?.cancel()
         activeAttempt = true
         submittedCredentials = false
-        visitedServicesPage = false
+        visitedExportPage = false
+        visitedManageServices = false
+        visitedLegacyProducts = false
         visitedProductDetails = false
         clickedShowKey = false
         framesetRetryCount = 0
+        servicesRenderRetries = 0
         pendingEmail = trimmedEmail
         pendingPassword = secret
         phase = .authenticating("正在连接搬瓦工安全登录页…")
@@ -100,8 +100,8 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         }
 
         let current = webView.url?.absoluteString ?? ""
-        let usablePrewarmedPage = !current.isEmpty && current != "about:blank"
-        if !usablePrewarmedPage {
+        let onUsableLoginOrigin = !current.isEmpty && current != "about:blank" && current.contains("clientarea.php")
+        if !onUsableLoginOrigin {
             prewarmed = true
             webView.load(URLRequest(url: loginMirrors[mirrorIndex], timeoutInterval: 25))
         } else if !webView.isLoading {
@@ -109,8 +109,6 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         }
     }
 
-    /// Immediately zeroes any in-memory password and wipes all non-persistent
-    /// WebKit cookies, storage, and DOM contents.
     func destroySession() {
         timeoutTask?.cancel()
         timeoutTask = nil
@@ -119,10 +117,13 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         wipeTransientSecrets()
         activeAttempt = false
         submittedCredentials = false
-        visitedServicesPage = false
+        visitedExportPage = false
+        visitedManageServices = false
+        visitedLegacyProducts = false
         visitedProductDetails = false
         clickedShowKey = false
         framesetRetryCount = 0
+        servicesRenderRetries = 0
         prewarmed = false
         webView.stopLoading()
         webView.loadHTMLString("", baseURL: nil)
@@ -136,6 +137,18 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         }
         pendingPassword = nil
         pendingEmail = nil
+    }
+
+    private func finishExtraction(veid: String, apiKey: String) async {
+        timeoutTask?.cancel()
+        pollTask?.cancel()
+        activeAttempt = false
+        wipeTransientSecrets()
+        webView.stopLoading()
+        webView.loadHTMLString("", baseURL: nil)
+        let types = WKWebsiteDataStore.allWebsiteDataTypes()
+        await dataStore.removeData(ofTypes: types, modifiedSince: .distantPast)
+        phase = .extracted(veid: veid, apiKey: apiKey)
     }
 
     // MARK: - WKUIDelegate & WKNavigationDelegate
@@ -183,6 +196,9 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled {
             return
         }
+        if nsError.domain == "WebKitErrorDomain", nsError.code == 102 {
+            return
+        }
         if mirrorIndex + 1 < loginMirrors.count, !submittedCredentials {
             mirrorIndex += 1
             webView.load(URLRequest(url: loginMirrors[mirrorIndex], timeoutInterval: 25))
@@ -212,9 +228,85 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
     }
 
     private func advanceClientArea(currentURL: String) async {
+        // BandwagonHost's real VPS list routes are `/services` (Manage Services UI,
+        // featuring "Export all services with private API keys") and legacy
+        // `/clientarea.php?action=products` — NOT `action=services`.
         let inspectScript = """
+        function parseCsvCredentials(rawText) {
+            if (!rawText || rawText.indexOf('private_') === -1) return null;
+            const cleaned = rawText.replace(/<br\\s*\\/?>/gi, '\\n').replace(/<[^>]+>/g, '\\n');
+            const lines = cleaned.split(/\\r?\\n/);
+            let jsFallbackPair = null;
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line || /^VEID\\b/i.test(line)) continue;
+                const keyHit = line.match(/\\b(private_[A-Za-z0-9]{16,64})\\b/);
+                const veidHit = line.match(/^"?([0-9]{4,12})"?\\s*,/);
+                if (keyHit && veidHit) {
+                    const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim());
+                    // Format: VEID,VM_TYPE,HOSTNAME,PRIMARY_IP,IS_TERMINATED,IS_2FA_ENABLED,API_KEY
+                    const isTerminated = cols.length >= 5 ? cols[4] : '0';
+                    if (isTerminated === '0') {
+                        return { veid: veidHit[1], apiKey: keyHit[1] };
+                    }
+                    if (!jsFallbackPair) {
+                        jsFallbackPair = { veid: veidHit[1], apiKey: keyHit[1] };
+                    }
+                }
+            }
+            return jsFallbackPair;
+        }
+
+        function resolveHref(rawHref, baseHref) {
+            if (!rawHref) return '';
+            const trimmed = rawHref.trim();
+            if (!trimmed || trimmed.startsWith('#') || trimmed.toLowerCase().startsWith('javascript:')) {
+                return '';
+            }
+            try {
+                return new URL(trimmed, baseHref).href;
+            } catch (e) {
+                return '';
+            }
+        }
+
+        function scanDocForEntryPoints(doc, baseHref) {
+            let jsExportUrl = '';
+            let jsKiwiUrl = '';
+            let jsDetailsUrl = '';
+            const anchors = Array.from(doc.querySelectorAll('a[href]'));
+            for (const a of anchors) {
+                const rawHref = a.getAttribute('href') || '';
+                const fullHref = resolveHref(rawHref, baseHref);
+                if (!fullHref) continue;
+                const label = (a.innerText || a.textContent || a.title || '').trim();
+                if (!jsExportUrl && (/Export\\s+all\\s+services/i.test(label) || /private\\s+API\\s+keys/i.test(label) || /api.*export|export.*api/i.test(fullHref))) {
+                    jsExportUrl = fullHref;
+                }
+                const matchesKiwiURL = /kiwivm|64clouds\\.com|itsyourip\\.com|modop=custom/i.test(fullHref);
+                const matchesKiwiLabel = /KiwiVM\\s*Control\\s*Panel|Open\\s*KiwiVM|\\bKiwiVM\\b/i.test(label);
+                if (!jsKiwiUrl && (matchesKiwiURL || matchesKiwiLabel)) {
+                    jsKiwiUrl = fullHref;
+                }
+                if (!jsDetailsUrl && /clientarea\\.php\\?action=productdetails&id=[0-9]+/i.test(fullHref)) {
+                    jsDetailsUrl = fullHref;
+                }
+            }
+            return { exportUrl: jsExportUrl, kiwiUrl: jsKiwiUrl, detailsUrl: jsDetailsUrl };
+        }
+
         const titleText = document.title || '';
         const bodyText = (document.body ? document.body.innerText : '') || '';
+        const htmlText = (document.documentElement ? document.documentElement.innerHTML : '') || '';
+        const pathName = window.location.pathname || '';
+        const originHref = window.location.href;
+
+        // Direct CSV export page hit
+        const directCsv = parseCsvCredentials(bodyText) || parseCsvCredentials(htmlText);
+        if (directCsv) {
+            return { directVeid: directCsv.veid, directApiKey: directCsv.apiKey };
+        }
+
         const jsCloudflare = /Just a moment|Attention Required|Checking your browser/i.test(titleText)
             || !!document.querySelector('#challenge-running, #challenge-stage, #cf-please-wait');
         const jsTurnstile = !!document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"]');
@@ -225,10 +317,13 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         const passInput = document.querySelector('input[name="password"]');
         const jsHasLoginForm = !!userInput && !!passInput;
 
-        // BandwagonHost's public footer contains "My Services" even when logged out.
-        // Require absence of the login form plus an authenticated logout link.
+        // Authenticated either on WHMCS (`logout.php`) OR on BandwagonHost's standalone `/services`
+        // Manage Services page ("Back to Client Area" / "Export all services with private API keys").
         const hasLogoutLink = !!document.querySelector('a[href*="logout.php"], a[href*="logout"]');
-        const jsIsLoggedIn = !jsHasLoginForm && hasLogoutLink;
+        const onStandaloneServices = pathName.indexOf('/services') === 0
+            && (/Back to Client Area|Export all services|Old version of this page|KiwiVM/i.test(bodyText)
+                || !!document.querySelector('a[href*="clientarea.php"]'));
+        const jsIsLoggedIn = !jsHasLoginForm && (hasLogoutLink || onStandaloneServices);
 
         const jsHasTwoFactor = !jsHasLoginForm && !jsIsLoggedIn && (
             !!document.querySelector('input[name="key"], input[name="twofa"], input[name="totp"], input[name*="twofa" i]')
@@ -243,23 +338,55 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
 
         let jsKiwiAction = '';
         let jsKiwiHref = '';
+        let jsExportHref = '';
         let jsDetailsHref = '';
 
         if (jsIsLoggedIn) {
-            const anchors = Array.from(document.querySelectorAll('a[href]'));
-            for (const a of anchors) {
-                const rawHref = a.getAttribute('href') || '';
-                const fullHref = a.href || '';
-                const label = (a.innerText || a.textContent || a.title || '').trim();
-                const matchesKiwiURL = /kiwivm|64clouds\\.com|itsyourip\\.com|modop=custom/i.test(fullHref);
-                const matchesKiwiLabel = /KiwiVM\\s*Control\\s*Panel|Open\\s*KiwiVM|\\bKiwiVM\\b/i.test(label);
-                if ((matchesKiwiURL || matchesKiwiLabel) && fullHref && !rawHref.startsWith('#') && !rawHref.toLowerCase().startsWith('javascript:void')) {
-                    a.removeAttribute('target');
-                    jsKiwiHref = fullHref;
-                    break;
-                }
+            const localScan = scanDocForEntryPoints(document, originHref);
+            jsExportHref = localScan.exportUrl;
+            jsKiwiHref = localScan.kiwiUrl;
+            jsDetailsHref = localScan.detailsUrl;
+
+            // Fast path: probe `/services` and `/clientarea.php?action=products` via same-origin
+            // authenticated fetch to grab the official CSV API export directly in <0.5s!
+            const probePaths = [];
+            if (!jsExportHref) {
+                probePaths.push('/services', '/clientarea.php?action=products');
+            }
+            for (const p of probePaths) {
+                try {
+                    const resp = await fetch(p, { credentials: 'same-origin' });
+                    if (!resp.ok) continue;
+                    const txt = await resp.text();
+                    const inlineCsv = parseCsvCredentials(txt);
+                    if (inlineCsv) {
+                        return { directVeid: inlineCsv.veid, directApiKey: inlineCsv.apiKey };
+                    }
+                    const parsed = new DOMParser().parseFromString(txt, 'text/html');
+                    const baseHref = resp.url || (window.location.origin + p);
+                    const remoteScan = scanDocForEntryPoints(parsed, baseHref);
+                    if (!jsExportHref && remoteScan.exportUrl) jsExportHref = remoteScan.exportUrl;
+                    if (!jsKiwiHref && remoteScan.kiwiUrl) jsKiwiHref = remoteScan.kiwiUrl;
+                    if (!jsDetailsHref && remoteScan.detailsUrl) jsDetailsHref = remoteScan.detailsUrl;
+                    if (jsExportHref) break;
+                } catch (e) {}
             }
 
+            // Fetch the discovered CSV export URL immediately in-memory if available
+            if (jsExportHref) {
+                try {
+                    const csvResp = await fetch(jsExportHref, { credentials: 'same-origin' });
+                    if (csvResp.ok) {
+                        const csvText = await csvResp.text();
+                        const csvPair = parseCsvCredentials(csvText);
+                        if (csvPair) {
+                            return { directVeid: csvPair.veid, directApiKey: csvPair.apiKey };
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            // Fallback DOM triggers (POST forms / onclick buttons) on the current page
             if (!jsKiwiHref) {
                 const forms = Array.from(document.querySelectorAll('form'));
                 for (const f of forms) {
@@ -269,6 +396,7 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
                         f.removeAttribute('target');
                         const submitter = f.querySelector('input[type="submit"], button[type="submit"], button, input[type="button"]');
                         if (submitter) {
+                            submitter.removeAttribute('formtarget');
                             submitter.click();
                         } else {
                             f.submit();
@@ -291,16 +419,6 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
                     }
                 }
             }
-
-            if (!jsKiwiHref && !jsKiwiAction) {
-                for (const a of anchors) {
-                    const h = a.href || '';
-                    if (/clientarea\\.php\\?action=productdetails&id=[0-9]+/i.test(h)) {
-                        jsDetailsHref = h;
-                        break;
-                    }
-                }
-            }
         }
 
         return {
@@ -313,6 +431,8 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
             hasLoginError: jsHasLoginError,
             errorMentionsCaptcha: jsErrorCaptcha,
             isLoggedIn: jsIsLoggedIn,
+            onStandaloneServices,
+            exportHref: jsExportHref,
             kiwiAction: jsKiwiAction,
             kiwiHref: jsKiwiHref,
             detailsHref: jsDetailsHref
@@ -328,8 +448,16 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
             return
         }
 
+        if let directVeid = raw["directVeid"] as? String,
+           let directApiKey = raw["directApiKey"] as? String,
+           !directVeid.isEmpty, !directApiKey.isEmpty {
+            await finishExtraction(veid: directVeid, apiKey: directApiKey)
+            return
+        }
+
         let isCloudflare = (raw["isCloudflareInterstitial"] as? Bool) == true
         let isLoggedIn = (raw["isLoggedIn"] as? Bool) == true
+        let onStandaloneServices = (raw["onStandaloneServices"] as? Bool) == true
         let hasLoginForm = (raw["hasLoginForm"] as? Bool) == true
         let hasLoginError = (raw["hasLoginError"] as? Bool) == true
         let errorMentionsCaptcha = (raw["errorMentionsCaptcha"] as? Bool) == true
@@ -345,10 +473,16 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
 
         if isLoggedIn {
             wipeTransientSecrets()
-            phase = .authenticating("已登录搬瓦工，正在进入 KiwiVM 提取 API 凭证…")
+            phase = .authenticating("已登录搬瓦工，正在自动提取 VEID 与 API Key…")
 
             let kiwiAction = (raw["kiwiAction"] as? String) ?? ""
             if kiwiAction == "__CLICKED__" {
+                return
+            }
+            let exportHref = (raw["exportHref"] as? String) ?? ""
+            if !exportHref.isEmpty, !visitedExportPage, let url = URL(string: exportHref) {
+                visitedExportPage = true
+                webView.load(URLRequest(url: url))
                 return
             }
             let kiwiHref = (raw["kiwiHref"] as? String) ?? ""
@@ -362,18 +496,35 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
                 webView.load(URLRequest(url: url))
                 return
             }
-            if !visitedServicesPage,
+            // Navigate to BandwagonHost's real `/services` Manage Services page first
+            if !visitedManageServices,
                let origin = webView.url.flatMap({ URL(string: "/", relativeTo: $0)?.absoluteURL }),
-               let servicesURL = URL(string: "clientarea.php?action=services", relativeTo: origin)?.absoluteURL {
-                visitedServicesPage = true
-                webView.load(URLRequest(url: servicesURL))
+               let manageURL = URL(string: "services", relativeTo: origin)?.absoluteURL {
+                visitedManageServices = true
+                webView.load(URLRequest(url: manageURL))
+                return
+            }
+            // Allow `/services` async JS table a short render beat before falling back
+            if onStandaloneServices && servicesRenderRetries < 2 {
+                servicesRenderRetries += 1
+                try? await Task.sleep(for: .milliseconds(500))
+                guard activeAttempt else { return }
+                await advanceClientArea(currentURL: webView.url?.absoluteString ?? currentURL)
+                return
+            }
+            // Fallback to legacy WHMCS `/clientarea.php?action=products`
+            if !visitedLegacyProducts,
+               let origin = webView.url.flatMap({ URL(string: "/", relativeTo: $0)?.absoluteURL }),
+               let productsURL = URL(string: "clientarea.php?action=products", relativeTo: origin)?.absoluteURL {
+                visitedLegacyProducts = true
+                webView.load(URLRequest(url: productsURL))
                 return
             }
 
             activeAttempt = false
             timeoutTask?.cancel()
             pollTask?.cancel()
-            phase = .failed("该账号下未找到可用的 KiwiVM 主机服务，可改用左下角「手动输入 API」。")
+            phase = .failed("该账号下未找到处于有效期的 KiwiVM 主机服务，可展开左下角「手动输入 API」。")
             return
         }
 
@@ -454,7 +605,7 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         }
     }
 
-    // MARK: - KiwiVM (`<frameset>` + `main-exec.php?mode=api`) Extraction
+    // MARK: - KiwiVM (`<frameset>` + `main-exec.php?mode=api`) Fallback Extraction
 
     private func extractFromKiwiVM(currentURL: String) async {
         wipeTransientSecrets()
@@ -573,14 +724,7 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         let contentFrameSrc = (result["contentFrameSrc"] as? String) ?? ""
 
         if !veid.isEmpty, !apiKey.isEmpty {
-            timeoutTask?.cancel()
-            pollTask?.cancel()
-            activeAttempt = false
-            webView.stopLoading()
-            webView.loadHTMLString("", baseURL: nil)
-            let types = WKWebsiteDataStore.allWebsiteDataTypes()
-            await dataStore.removeData(ofTypes: types, modifiedSince: .distantPast)
-            phase = .extracted(veid: veid, apiKey: apiKey)
+            await finishExtraction(veid: veid, apiKey: apiKey)
             return
         }
 

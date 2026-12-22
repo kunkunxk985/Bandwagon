@@ -69,7 +69,7 @@ struct ContentView: View {
                     )
 
                 Rectangle()
-                    .fill(Theme.hairline)
+                    .fill(Theme.sidebarDivider)
                     .frame(width: 1)
                     .ignoresSafeArea()
             }
@@ -137,15 +137,24 @@ struct ContentView: View {
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        // Collapsed state: lightweight circular sidebar expand button aligned along traffic lights (~12pt top).
+        // Collapsed state: show sidebar expand button + quick-jump search icon (hidden when sidebar is expanded).
         .overlay(alignment: .topLeading) {
             if !isSidebarExpanded {
-                SidebarChromeIconButton(
-                    systemName: "sidebar.left",
-                    helpText: "展开侧边栏 (⌃⌘S)",
-                    showsBorderWhenIdle: true
-                ) {
-                    isSidebarExpanded = true
+                HStack(spacing: 5) {
+                    SidebarChromeIconButton(
+                        systemName: "sidebar.left",
+                        helpText: "展开侧边栏 (⌃⌘S)",
+                        showsBorderWhenIdle: true
+                    ) {
+                        isSidebarExpanded = true
+                    }
+                    SidebarChromeIconButton(
+                        systemName: "magnifyingglass",
+                        helpText: "快速跳转 (⌘K)",
+                        showsBorderWhenIdle: true
+                    ) {
+                        model.showQuickSwitcher = true
+                    }
                 }
                 .padding(.leading, 78)
                 .padding(.top, Theme.topBarInset)
@@ -203,18 +212,11 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Top chrome row aligned directly along the traffic-light centerline (centerY ≈ 16pt).
+            // Expanded state top row: keep ONLY the sidebar collapse icon (QuickJumpPill below already covers ⌘K search).
             HStack(spacing: 4) {
                 Color.clear
                     .frame(width: 68, height: 24)
                 Spacer(minLength: 4)
-                SidebarChromeIconButton(
-                    systemName: "magnifyingglass",
-                    helpText: "快速跳转 (⌘K)",
-                    showsBorderWhenIdle: false
-                ) {
-                    model.showQuickSwitcher = true
-                }
                 SidebarChromeIconButton(
                     systemName: "sidebar.left",
                     helpText: "收起侧边栏 (⌃⌘S)",
