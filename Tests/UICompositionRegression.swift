@@ -38,11 +38,20 @@ struct UICompositionRegression {
         let fetchFonts = try source("scripts/fetch-fonts.sh")
         let connectionFields = try source("Sources/Bandwagon/Views/Components/ConnectionFields.swift")
 
-        // 1. Gemini macOS seamless full-height sidebar & hidden titlebar
+        // 1. Gemini macOS seamless full-height sidebar & hidden titlebar (zero white strip)
         require(
             app.contains(".windowStyle(.hiddenTitleBar)") &&
             !app.contains(".windowStyle(.titleBar)") &&
+            appRoot.contains(".toolbarBackgroundVisibility(.hidden, for: .windowToolbar)") &&
+            appRoot.contains(".ignoresSafeArea(.container, edges: .top)") &&
+            !appRoot.contains(".toolbarColorScheme(") &&
+            chrome.contains("WindowChromeAnchor") &&
+            chrome.contains("window.titlebarAppearsTransparent = true") &&
+            chrome.contains("window.titleVisibility = .hidden") &&
+            chrome.contains("window.styleMask.insert(.fullSizeContentView)") &&
             chrome.contains("window.titlebarSeparatorStyle = .none") &&
+            overview.contains(".scrollEdgeEffectHidden(for: .top)") &&
+            settings.contains(".scrollEdgeEffectHidden(for: .top)") &&
             !contentView.contains("NavigationSplitView") &&
             !contentView.contains(".toolbar {") &&
             contentView.contains("isSidebarExpanded") &&
@@ -51,7 +60,7 @@ struct UICompositionRegression {
             contentView.contains("Theme.sidebarNeutralSelection") &&
             !contentView.contains("Theme.sidebarHighlight") &&
             contentView.contains("foregroundStyle(isSelected ? Color.primary : Theme.secondaryText)"),
-            "Main window must use .hiddenTitleBar with a full-height collapsible sidebar, top-row integrated search/collapse icons, monochrome symbols, and soft neutral capsule selection"
+            "Main window must use .hiddenTitleBar with a full-height seamless sidebar, cleared titlebar/scroll pockets, monochrome symbols, and soft neutral capsule selection"
         )
 
         // 2. No bottom status bar; floating top-right status & refresh capsule
@@ -65,7 +74,7 @@ struct UICompositionRegression {
             "Full-width bottom status bar must stay removed in favour of the top-right floating status capsule"
         )
 
-        // 3. Minimalist flat Settings page (no nested borders, no accordions, no IconChip squares, no Advanced block)
+        // 3. Minimalist flat Settings page (aligned baseline with Overview, 640pt left-aligned form)
         require(
             !settings.contains("bwhOpen") &&
             !settings.contains("xuiOpen") &&
@@ -82,10 +91,10 @@ struct UICompositionRegression {
             settings.contains("chevron.right") &&
             settings.contains("sectionHeading(\"连接\")") &&
             settings.contains("sectionHeading(\"偏好\")") &&
-            settings.contains("PageHeader(title: \"设置\")") &&
+            settings.contains("PageHeader(title: \"设置\")\n                    .pageHeaderInsets()") &&
             settings.contains(".frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)") &&
             theme.contains("static let settingsColumnWidth: CGFloat = 640"),
-            "Settings main page must stay flat and stable-height with monochrome icons, single-line connection rows, and native centered .sheet modals"
+            "Settings main page must align its PageHeader baseline identically with Overview and left-align its 640pt form container"
         )
 
         // 4. Centered Modal Sheets + Ephemeral WKWebView Bandwagon account login + manual fallback
@@ -311,12 +320,13 @@ struct UICompositionRegression {
         )
 
         let appearanceModel = try source("Sources/Bandwagon/Services/AppModel.swift")
-        let sun = settings.range(of: "systemName: \"sun.max\"")?.lowerBound ?? settings.endIndex
-        let moon = settings.range(of: "systemName: \"moon\"")?.lowerBound ?? settings.endIndex
-        let monitor = settings.range(of: "systemName: \"display\"")?.lowerBound ?? settings.startIndex
+        let sun = settings.range(of: "icon: \"sun.max\"")?.lowerBound ?? settings.endIndex
+        let moon = settings.range(of: "icon: \"moon\"")?.lowerBound ?? settings.endIndex
+        let monitor = settings.range(of: "icon: \"display\"")?.lowerBound ?? settings.startIndex
         require(
             sun < moon && moon < monitor &&
-            settings.contains("Picker(\"模式\"") &&
+            settings.contains("NeutralAppearancePicker(") &&
+            !settings.contains(".pickerStyle(.segmented)") &&
             settings.contains("model.setAppearance") &&
             settingsStore.contains("var appearance = AppearanceMode.system") &&
             appearanceModel.contains("func setAppearance(_ mode: AppearanceMode)") &&
@@ -326,18 +336,26 @@ struct UICompositionRegression {
             chrome.contains("func colorScheme(systemGeneration: Int)") &&
             chrome.contains("NSApp.appearance = appearance") &&
             chrome.contains("AppleInterfaceThemeChangedNotification"),
-            "Appearance switches immediately across Light, Dark, and live OS System modes"
+            "Appearance switches immediately across Light, Dark, and live OS System modes with a soft neutral slider"
         )
 
         require(
             forecastViews.contains("struct ForecastStrip: View") &&
-            overview.contains("ForecastStrip(forecast: forecast, onGradient: true)") &&
+            !forecastViews.contains("ForecastTimeline") &&
+            !forecastViews.contains("RoundedRectangle(") &&
+            overview.contains("ForecastStrip(forecast: forecast)") &&
             vps.contains("ForecastStrip(forecast: forecast)") &&
             statusViews.contains("struct StatusBanner: View") &&
             failureBanner.contains("failure.staleTitle") &&
             overview.contains("BandwagonFailureBanner(") &&
-            vps.contains("BandwagonFailureBanner("),
-            "Forecast strips and stale-data banners must remain wired on both quota pages"
+            vps.contains("BandwagonFailureBanner(") &&
+            miniTraffic.contains("Theme.chartDownload") &&
+            miniTraffic.contains("Theme.chartUpload") &&
+            miniTraffic.contains("Circle()\n                .fill(color)") &&
+            !miniTraffic.contains("dashed: true") &&
+            overview.contains("case .warn:\n            StatusPill(") &&
+            !overview.contains("72 * share"),
+            "Single-line de-nested ForecastStrip, slate-blue solid-dot 7-day chart, and 60-30-10 TopClientRow must hold"
         )
         require(
             contentView.contains("accessibilityReduceMotion") &&
@@ -386,14 +404,16 @@ struct UICompositionRegression {
             "UI text must use Theme tokens, not .font(.system(: \(systemFontText.joined(separator: ", "))"
         )
         require(
-            overview.contains(".glassEffect(.regular") &&
+            !overview.contains("glassEffect") &&
+            !overview.contains("Theme.altitudeHero") &&
+            !sharedComponents.contains("panelShadowAmbient") &&
             !contentView.contains("glassEffect") &&
             !clients.contains("glassEffect") &&
             !vps.contains("glassEffect") &&
             !trafficChart.contains("glassEffect") &&
             !allSettingsSources.contains("glassEffect") &&
             !detail.contains("glassEffect"),
-            "Liquid Glass lives on the overview hero card only"
+            "All cards share one unified flat surface with 1px neutral border and zero icy-blue hero gradient or heavy outer shadows"
         )
         require(
             packageApp.contains("fetch-fonts.sh") &&
@@ -424,7 +444,7 @@ struct UICompositionRegression {
             "Onboarding back navigation and Settings StatusBanner dwell rules hold"
         )
 
-        print("PASS Gemini full-height seamless sidebar, neutral capsule selection, top-right status capsule, minimalist flat settings, centered modal sheets, and ephemeral WKWebView Bandwagon direct login")
+        print("PASS unified flat card surfaces, full-height seamless sidebar, single-line de-nested ForecastStrip, slate-blue solid-dot 7-day chart, 60-30-10 TopClientRow, and aligned 640pt Settings baseline")
     }
 
     private static func source(_ path: String) throws -> String {

@@ -11,25 +11,23 @@ enum RomanInputPolicy {
 /// A native macOS field that keeps credential entry in a Roman input source.
 /// This prevents Chinese IME composition from swallowing ASCII characters
 /// such as a standalone lowercase "u" in usernames, passwords, and tokens.
-///
-/// The field itself is chromeless: `ConnectionFields` paints the shared
-/// M-tier control surface around it, so credential fields and plain
-/// SwiftUI fields are one visual language. Focus is reported back so
-/// that surface can draw the same accent ring as a focused text field.
 struct RomanCredentialField: NSViewRepresentable {
     @Binding var text: String
     @Binding var isFocused: Bool
     let title: String
+    let placeholder: String
     let isSecure: Bool
 
     init(
         _ title: String,
         text: Binding<String>,
+        placeholder: String = "",
         isSecure: Bool = false,
         isFocused: Binding<Bool> = .constant(false)
     ) {
         self.title = title
         _text = text
+        self.placeholder = placeholder
         self.isSecure = isSecure
         _isFocused = isFocused
     }
@@ -45,9 +43,10 @@ struct RomanCredentialField: NSViewRepresentable {
 
         field.delegate = context.coordinator
         field.stringValue = text
-        // The visible label sits above the field; repeating it as a
-        // placeholder only adds noise. VoiceOver still gets the name.
         field.placeholderString = ""
+        if !placeholder.isEmpty {
+            field.placeholderString = placeholder
+        }
         field.setAccessibilityLabel(title)
         field.isEditable = true
         field.isSelectable = true
@@ -69,6 +68,9 @@ struct RomanCredentialField: NSViewRepresentable {
         context.coordinator.parent = self
         if field.stringValue != text {
             field.stringValue = text
+        }
+        if field.placeholderString != placeholder {
+            field.placeholderString = placeholder
         }
         field.setAccessibilityLabel(title)
         RomanInputPolicy.apply(to: field)

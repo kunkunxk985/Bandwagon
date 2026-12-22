@@ -1,15 +1,12 @@
 import SwiftUI
 
 /// Centered native macOS Modal Sheet for 3X-UI panel connection & management.
-///
-/// Flat un-nested fields (`面板地址`, `用户名`, `密码`), inline live connectivity
-/// verification with latency readout, in-sheet reconnect/disconnect controls,
-/// and right-aligned compact macOS action buttons.
 struct XUIConnectionSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
 
+    @State private var editingCredentials = false
     @State private var baseUrl = ""
     @State private var username = ""
     @State private var password = ""
@@ -17,6 +14,7 @@ struct XUIConnectionSheet: View {
     @State private var working = false
 
     private var isConnected: Bool { model.settings.xuiReady }
+    private var showsCredentialForm: Bool { !isConnected || editingCredentials }
 
     private var primaryEnabled: Bool {
         !working
@@ -28,60 +26,72 @@ struct XUIConnectionSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             ModalSheetHeader(
-                title: isConnected ? "管理 3X-UI" : "连接 3X-UI",
+                title: showsCredentialForm ? "连接 3X-UI" : "管理 3X-UI",
                 disabled: working,
                 onClose: { dismiss() }
             )
 
-            if isConnected {
-                connectedStatusBar
-            }
+            if !showsCredentialForm {
+                connectedManagementSection
+            } else {
+                VStack(alignment: .leading, spacing: 14) {
+                    FlatSheetField(
+                        label: "面板地址",
+                        placeholder: "https://panel.example.com:2053",
+                        text: $baseUrl
+                    )
 
-            VStack(alignment: .leading, spacing: 14) {
-                FlatSheetField(
-                    label: "面板地址",
-                    placeholder: "https://panel.example.com:2053",
-                    text: $baseUrl
-                )
+                    FlatSheetField(
+                        label: "用户名",
+                        placeholder: "请输入面板用户名",
+                        text: $username
+                    )
 
-                FlatSheetField(
-                    label: "用户名",
-                    placeholder: "请输入面板用户名",
-                    text: $username
-                )
+                    FlatSheetField(
+                        label: "密码",
+                        placeholder: "请输入面板密码",
+                        text: $password,
+                        isSecure: true
+                    )
+                }
 
-                FlatSheetField(
-                    label: "密码",
-                    placeholder: "••••••••",
-                    text: $password,
-                    isSecure: true
-                )
-            }
+                if feedback != .idle {
+                    SheetInlineFeedbackView(feedback: feedback)
+                        .transition(.opacity)
+                }
 
-            if feedback != .idle {
-                SheetInlineFeedbackView(feedback: feedback)
-                    .transition(.opacity)
-            }
+                HStack(spacing: 10) {
+                    Spacer()
 
-            HStack(spacing: 10) {
-                Spacer()
-
-                Button("取消") { dismiss() }
+                    Button("取消") {
+                        if isConnected && editingCredentials {
+                            feedback = .idle
+                            editingCredentials = false
+                        } else {
+                            dismiss()
+                        }
+                    }
                     .buttonStyle(SecondaryButtonStyle(size: .medium))
                     .focusEffectDisabled()
                     .keyboardShortcut(.cancelAction)
                     .disabled(working)
 
-                Button("验证并连接", action: verifyAndConnect)
-                    .buttonStyle(PrimaryButtonStyle(size: .medium))
-                    .focusEffectDisabled()
-                    .keyboardShortcut(.defaultAction)
-                    .disabled(!primaryEnabled)
+                    Button("验证并连接", action: verifyAndConnect)
+                        .buttonStyle(PrimaryButtonStyle(size: .medium))
+                        .focusEffectDisabled()
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(!primaryEnabled)
+                }
+                .padding(.top, 2)
             }
-            .padding(.top, 2)
         }
         .padding(24)
         .frame(width: Theme.connectionSheetWidth)
+        .presentationBackground(Theme.surface)
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88),
+            value: editingCredentials
+        )
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: feedback)
         .onAppear {
             baseUrl = model.settings.xuiBaseUrl
@@ -90,35 +100,67 @@ struct XUIConnectionSheet: View {
         }
     }
 
-    private var connectedStatusBar: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(model.overview.xui?.error == nil ? Theme.success : Theme.danger)
-                .frame(width: 7, height: 7)
-            Text(SettingsMasking.xuiSummary(settings: model.settings))
-                .font(Theme.ui(12.5, weight: .medium))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-
-            Spacer(minLength: 8)
-
-            Button("重连测试") {
-                Task { await runVerification(closeOnPass: false) }
+    private var connectedManagementSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(model.overview.xui?.error == nil ? Theme.success : Theme.danger)
+                    .frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SettingsMasking.xuiSummary(settings: model.settings))
+                        .font(Theme.ui(14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text(model.overview.xui?.error ?? "HTTPS 安全传输 · 凭证加密存储")
+                        .font(Theme.ui(12))
+                        .foregroundStyle(model.overview.xui?.error == nil ? Theme.secondaryText : Theme.pillDangerText)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
             }
-            .buttonStyle(TextActionButtonStyle(color: Theme.secondaryText))
-            .focusEffectDisabled()
-            .disabled(working)
+            .padding(14)
+            .background(Theme.sheetFieldFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.border, lineWidth: 1)
+            )
 
-            Button("断开") {
-                Task { await disconnectService() }
+            if feedback != .idle {
+                SheetInlineFeedbackView(feedback: feedback)
+                    .transition(.opacity)
             }
-            .buttonStyle(TextActionButtonStyle(color: Theme.pillDangerText))
-            .focusEffectDisabled()
-            .disabled(working)
+
+            HStack(spacing: 12) {
+                Button("修改地址或账号") {
+                    feedback = .idle
+                    editingCredentials = true
+                }
+                .buttonStyle(TextActionButtonStyle(color: Theme.secondaryText))
+                .focusEffectDisabled()
+                .disabled(working)
+
+                Button("断开") {
+                    Task { await disconnectService() }
+                }
+                .buttonStyle(TextActionButtonStyle(color: Theme.pillDangerText))
+                .focusEffectDisabled()
+                .disabled(working)
+
+                Spacer()
+
+                Button("重连测试") {
+                    Task { await runVerification(closeOnPass: false) }
+                }
+                .buttonStyle(SecondaryButtonStyle(size: .medium))
+                .focusEffectDisabled()
+                .disabled(working)
+
+                Button("完成") { dismiss() }
+                    .buttonStyle(PrimaryButtonStyle(size: .medium))
+                    .focusEffectDisabled()
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(working)
+            }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 36)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
     private func verifyAndConnect() {

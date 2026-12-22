@@ -28,6 +28,8 @@ struct VPSView: View {
                     .modifier(CenterWhenShort(enabled: bwh?.usedBytes == nil && !showsLoadingSkeleton, reserving: Theme.pageHeaderHeight))
             }
         }
+        .scrollEdgeEffectHidden(for: .top)
+        .ignoresSafeArea(.container, edges: .top)
         .navigationTitle("服务器")
     }
 
@@ -124,6 +126,7 @@ struct VPSView: View {
                     dailyAverage: heroDailyAverage
                 )
                 if let forecast = model.forecast {
+                    CardDivider()
                     ForecastStrip(forecast: forecast)
                 }
             }

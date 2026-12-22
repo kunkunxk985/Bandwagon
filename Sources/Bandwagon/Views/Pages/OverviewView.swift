@@ -10,8 +10,6 @@ struct OverviewView: View {
     }
 
     var body: some View {
-        // The header scrolls with the page. Pinned outside the scroll view it ran
-        // wider than the panels whenever the system shows legacy scroll bars.
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 PageHeader(title: "总览") {
@@ -19,10 +17,8 @@ struct OverviewView: View {
                 }
                 .pageHeaderInsets()
 
-                // 20 after the hero, then the shared 16 panel rhythm.
                 VStack(alignment: .leading, spacing: Theme.gap) {
                     bwhSection
-                        .padding(.bottom, 4)
                     xuiSection
                     activitySection
                     serverSummarySection
@@ -32,11 +28,11 @@ struct OverviewView: View {
                 .modifier(CenterWhenShort(enabled: !pageHasSubstance, reserving: Theme.pageHeaderHeight))
             }
         }
+        .scrollEdgeEffectHidden(for: .top)
+        .ignoresSafeArea(.container, edges: .top)
         .navigationTitle("总览")
     }
 
-    /// True once the page has real data or an in-layout loading skeleton — not a lone
-    /// centred status card.
     private var pageHasSubstance: Bool {
         if showsBandwagonSkeleton { return true }
         return model.overview.bwh != nil || model.overview.xui != nil
@@ -51,15 +47,12 @@ struct OverviewView: View {
 
     // MARK: - 页头
 
-    /// Server health and client counts, read as one line of facts beside the title
-    /// and wired as direct spatial shortcuts to their respective views.
     private var headerFacts: some View {
         HStack(spacing: 14) {
             if let bwh = model.overview.bwh, bwh.usedBytes != nil {
                 Button {
                     selectedTab = .vps
                 } label: {
-                    // Status carries colour *and* text, so health is never colour-only.
                     StatusPill(title: bwh.healthLabel, tone: bwh.healthTone)
                 }
                 .buttonStyle(HoverWashButtonStyle(horizontalInset: 4, verticalInset: 3, cornerRadius: 14))
@@ -110,8 +103,6 @@ struct OverviewView: View {
                 actionTitle: "前往设置"
             )
         } else if bwh?.usedBytes != nil {
-            // Data exists, fresh or stale. A failure becomes a banner instead of
-            // replacing the whole dashboard with an error page.
             VStack(alignment: .leading, spacing: 12) {
                 if let error = bwh?.error {
                     BandwagonFailureBanner(error: error, selectedTab: $selectedTab)
@@ -119,7 +110,6 @@ struct OverviewView: View {
                 heroCard
             }
         } else if let error = bwh?.error {
-            // Failed with nothing to fall back on, so the page has to say so plainly.
             let failure = ServiceFailure(service: "Bandwagon", error: error, needsSettings: model.bwhNeedsSettings)
             StatusCard(
                 title: failure.title,
@@ -155,18 +145,13 @@ struct OverviewView: View {
         return TrafficChartData.valueLabel(total)
     }
 
+    /// Unified flat surface card (no icy-blue gradient, no blue specular edge, no heavy
+    /// outer shadow, no nested inner sub-card): main quota summary + 8pt bar above,
+    /// 1px hairline divider, single-line high-density forecast prompt below.
     private var heroCard: some View {
         let progress = (model.overview.bwh?.usedPercent ?? 0) / 100
-        // The conclusion is the one glass surface in the app (macOS 26 Liquid Glass).
-        // The server page keeps the full ring. This card answers the only question
-        // the overview is for: how much is left, and does the forecast say it holds.
-        // The altitude gradient sits behind the glass. Regular, not clear.
-        // 16 radius, not the panel 12. 24pt of air, not the standard 20.
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        return ZStack {
-            shape.fill(Theme.surface)
-            shape.fill(Theme.altitudeHero).opacity(0.55)
-            VStack(alignment: .leading, spacing: 16) {
+        return Panel(padding: 24) {
+            VStack(alignment: .leading, spacing: 14) {
                 QuotaConclusion(
                     progress: progress,
                     percentage: ByteFormat.percent(model.overview.bwh?.usedPercent),
@@ -180,15 +165,10 @@ struct OverviewView: View {
                     tint: UsageRing.color(for: progress, forecast: model.forecast?.verdict)
                 )
                 if let forecast = model.forecast {
-                    Rectangle()
-                        .fill(Theme.altitudeHeroText.opacity(0.2))
-                        .frame(height: 1)
-                    ForecastStrip(forecast: forecast, onGradient: true)
+                    CardDivider()
+                    ForecastStrip(forecast: forecast)
                 }
             }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .glassEffect(.regular, in: shape)
         }
     }
 
@@ -201,7 +181,6 @@ struct OverviewView: View {
         }
     }
 
-    /// Shown only when 3X-UI failed. A healthy panel adds nothing here.
     private func xuiFailure(xui: XUIOverview, error: String) -> some View {
         let failure = ServiceFailure(service: "3X-UI", error: error, needsSettings: model.xuiNeedsSettings)
         return Group {
@@ -227,10 +206,6 @@ struct OverviewView: View {
         }
     }
 
-    private var bwhHeroVisible: Bool {
-        model.settings.bwhReady && model.overview.bwh?.usedBytes != nil
-    }
-
     // MARK: - 流量与客户端
 
     @ViewBuilder
@@ -238,8 +213,6 @@ struct OverviewView: View {
         let history = model.overview.bwhHistory ?? []
         let clients = topClients ?? []
         if !history.isEmpty && !clients.isEmpty {
-            // One row, two equal columns of equal height. The traffic chart absorbs
-            // the extra height, so neither panel ends in empty space.
             HStack(alignment: .top, spacing: Theme.gap) {
                 MiniTrafficCard(points: history, onOpen: { selectedTab = .vps })
                     .frame(maxWidth: .infinity)
@@ -260,8 +233,8 @@ struct OverviewView: View {
                 PanelLink(title: "查看全部") { selectedTab = .clients }
             }
             .padding(.horizontal, 20)
-            .padding(.top, 20)
-            .padding(.bottom, 12)
+            .padding(.top, 18)
+            .padding(.bottom, 10)
 
             VStack(spacing: 0) {
                 ForEach(Array(clients.enumerated()), id: \.element.id) { index, client in
@@ -269,18 +242,12 @@ struct OverviewView: View {
                         CardDivider()
                             .padding(.leading, 48)
                     }
-                    TopClientRow(rank: index + 1, client: client, share: share(of: client, in: clients))
+                    TopClientRow(rank: index + 1, client: client)
                 }
             }
-            .padding(.bottom, 8)
+            .padding(.bottom, 10)
         }
-    }
-
-    /// A client's usage against the top client, for the row's relative bar.
-    private func share(of client: Client, in clients: [Client]) -> Double {
-        let peak = clients.compactMap(\.used).max() ?? 0
-        guard peak > 0, let used = client.used else { return 0 }
-        return min(1, Double(used) / Double(peak))
+        .clipShape(RoundedRectangle(cornerRadius: Theme.panelRadius, style: .continuous))
     }
 
     // MARK: - 服务器概况
@@ -344,8 +311,8 @@ struct OverviewView: View {
     }
 }
 
-/// Overview's answer: what is left, against a thin meter with a cycle-elapsed tick.
-/// The ring lives on the server page, so this card does not repeat it.
+/// Overview's primary quota headline: what is left, paired with a single 8pt progress
+/// bar carrying a subtle vertical tick mark for `周期已过 XX%`.
 private struct QuotaConclusion: View {
     var progress: Double
     var percentage: String = "—"
@@ -357,8 +324,6 @@ private struct QuotaConclusion: View {
     var reset: String
     var resetDate: String? = nil
     var tint: Color
-
-    private var labelColor: Color { Theme.altitudeHeroText.opacity(0.66) }
 
     private var usageSummaryLine: String {
         var parts = ["已用 \(used) / \(quota)（\(percentage)）"]
@@ -373,25 +338,25 @@ private struct QuotaConclusion: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("剩余")
                     .font(Theme.label)
-                    .foregroundStyle(labelColor)
-                HeroFigureText(value: remaining, size: 30, unitColor: labelColor)
+                    .foregroundStyle(Theme.secondaryText)
+                HeroFigureText(value: remaining, size: 30, unitColor: Theme.secondaryText)
                 HStack(spacing: 8) {
                     Text(usageSummaryLine)
                         .font(Theme.ui(12.5, weight: .medium))
-                        .foregroundStyle(labelColor)
+                        .foregroundStyle(Theme.secondaryText)
                         .monospacedDigit()
                         .lineLimit(1)
                     Spacer(minLength: 4)
                     if let cycleElapsed {
                         Text("周期已过 \(Int((cycleElapsed * 100).rounded()))%")
                             .font(Theme.label)
-                            .foregroundStyle(Theme.altitudeHeroText.opacity(0.55))
+                            .foregroundStyle(Theme.tertiaryText)
                             .monospacedDigit()
                             .lineLimit(1)
                     }
                 }
                 Capsule()
-                    .fill(Theme.altitudeHeroTrack)
+                    .fill(Theme.fill)
                     .frame(height: 8)
                     .overlay(alignment: .leading) {
                         GeometryReader { proxy in
@@ -400,9 +365,13 @@ private struct QuotaConclusion: View {
                                 Capsule()
                                     .fill(tint)
                                     .frame(width: max(6, proxy.size.width * clamped))
-                                if let cycleElapsed, cycleElapsed > 0.03, cycleElapsed < 0.97 {
+                                if let cycleElapsed, cycleElapsed > 0.02, cycleElapsed < 0.98 {
                                     RoundedRectangle(cornerRadius: 1, style: .continuous)
-                                        .fill(Theme.altitudeHeroText.opacity(0.75))
+                                        .fill(Color.primary.opacity(0.45))
+                                        .overlay(
+                                            RoundedRectangle(cornerRadius: 1, style: .continuous)
+                                                .strokeBorder(Theme.surface, lineWidth: 0.75)
+                                        )
                                         .frame(width: 2, height: 12)
                                         .offset(x: proxy.size.width * cycleElapsed - 1)
                                 }
@@ -415,12 +384,12 @@ private struct QuotaConclusion: View {
             VStack(alignment: .trailing, spacing: 4) {
                 Text("距重置")
                     .font(Theme.label)
-                    .foregroundStyle(labelColor)
-                HeroFigureText(value: reset, size: 20, unitColor: labelColor)
+                    .foregroundStyle(Theme.secondaryText)
+                HeroFigureText(value: reset, size: 20, unitColor: Theme.secondaryText)
                 if let resetDate {
                     Text(resetDate)
                         .font(Theme.label)
-                        .foregroundStyle(labelColor)
+                        .foregroundStyle(Theme.tertiaryText)
                         .monospacedDigit()
                 }
             }
@@ -430,15 +399,16 @@ private struct QuotaConclusion: View {
     }
 }
 
+/// Top client row adhering to 60-30-10 visual hierarchy:
+/// - Quiet normal states: Online shows only a 6pt green dot + muted secondary label,
+///   Offline/Disabled shows light-grey text (no colored capsule fill).
+/// - Highlighted anomalies: ONLY `预警` (`.warn`) keeps the amber-orange capsule.
+/// - Clean right-aligned tabular figures without a cramped mini bar underneath.
 private struct TopClientRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let rank: Int
     let client: Client
-    /// Usage relative to the top client (0...1), drawn as a quiet bar
-    /// under the figure so 27 GB and 5 GB differ at a glance, not only
-    /// in digits (Batch J).
-    var share: Double = 0
 
     @State private var copied = false
     @State private var hovered = false
@@ -448,16 +418,14 @@ private struct TopClientRow: View {
     private var isSelected: Bool { model.inspectedClientID == client.id }
 
     var body: some View {
-        // The row and the copy control are siblings. A button inside a button
-        // handed the click to whichever one SwiftUI felt like.
         HStack(spacing: 12) {
             Button {
                 model.inspectedClientID = isSelected ? nil : client.id
             } label: {
                 HStack(spacing: 12) {
                     Text("\(rank)")
-                        .font(Theme.figure(12, weight: rank <= 3 ? .semibold : .medium))
-                        .foregroundStyle(rank <= 3 ? Theme.accent : Theme.tertiaryText)
+                        .font(Theme.figure(12, weight: rank <= 3 ? .semibold : .regular))
+                        .foregroundStyle(rank <= 3 ? Color.primary : Theme.tertiaryText)
                         .frame(width: 18, alignment: .trailing)
 
                     Text(client.name)
@@ -467,26 +435,14 @@ private struct TopClientRow: View {
 
                     Spacer(minLength: 8)
 
-                    StatusPill(title: client.state.title, tone: client.state.pillTone)
-                        // Tinted pills are wider than the old dot-and-word ones.
-                        .frame(width: 60, alignment: .leading)
+                    statusIndicator
+                        .frame(width: 58, alignment: .leading)
 
-                    VStack(alignment: .trailing, spacing: 4) {
-                        Text(ByteFormat.string(client.used))
-                            .font(Theme.figure(13))
-                        // 72×4: at 56×3 the bar was nearly invisible on
-                        // the user's Mac (2026-12-16), which defeats the
-                        // at-a-glance comparison it exists for.
-                        Capsule()
-                            .fill(Theme.fill)
-                            .frame(width: 72, height: 4)
-                            .overlay(alignment: .leading) {
-                                Capsule()
-                                    .fill(Theme.accent.opacity(0.9))
-                                    .frame(width: max(4, 72 * share), height: 4)
-                            }
-                    }
-                    .frame(minWidth: 64, alignment: .trailing)
+                    Text(ByteFormat.string(client.used))
+                        .font(Theme.figure(13, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                        .frame(minWidth: 72, alignment: .trailing)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -508,7 +464,6 @@ private struct TopClientRow: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(copied ? ClientState.online.swiftColor : Color.secondary)
                     .contentTransition(.symbolEffect(.replace))
-                    // S-tier icon button (Batch I): 28×28, hover wash.
                     .frame(width: 28, height: 28)
                     .background(
                         copyHovered ? Theme.rowHover : Color.clear,
@@ -519,11 +474,7 @@ private struct TopClientRow: View {
             .buttonStyle(.plain)
             .focusEffectDisabled()
             .help(copied ? "已复制" : "复制邮箱")
-            // Name the client so this button is distinguishable from the seven
-            // others on the card when read by VoiceOver.
             .accessibilityLabel(copied ? "已复制 \(client.name) 的邮箱" : "复制 \(client.name) 的邮箱")
-            // Focus keeps the button visible: hover alone hides it from
-            // keyboard users, whose focus ring vanished with the button.
             .focused($copyFocused)
             .onHover { copyHovered = $0 }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: copyHovered)
@@ -531,13 +482,13 @@ private struct TopClientRow: View {
             .opacity(hovered || copied || copyFocused ? 1 : 0)
         }
         .padding(.horizontal, 20)
-        .frame(minHeight: Theme.overviewClientRowHeight)
+        .frame(height: Theme.overviewClientRowHeight)
         .background(isSelected ? Theme.sidebarSelection : (hovered ? Theme.rowHover : Color.clear))
         .overlay(alignment: .leading) {
             if isSelected {
                 Capsule()
                     .fill(Theme.accent)
-                    .frame(width: 3, height: 22)
+                    .frame(width: 3, height: 20)
                     .padding(.leading, 6)
             }
         }
@@ -565,6 +516,29 @@ private struct TopClientRow: View {
                 NSPasteboard.general.setString(text, forType: .string)
                 model.showToast("已复制「\(client.name)」的邮箱")
             }
+        }
+    }
+
+    @ViewBuilder
+    private var statusIndicator: some View {
+        switch client.state {
+        case .warn:
+            StatusPill(title: client.state.title, tone: .warning)
+        case .online:
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(Theme.success)
+                    .frame(width: 6, height: 6)
+                Text(client.state.title)
+                    .font(Theme.ui(12))
+                    .foregroundStyle(Theme.secondaryText)
+                    .lineLimit(1)
+            }
+        case .idle, .off:
+            Text(client.state.title)
+                .font(Theme.ui(12))
+                .foregroundStyle(Theme.tertiaryText)
+                .lineLimit(1)
         }
     }
 }

@@ -2,10 +2,10 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Thin wrapper over `NSVisualEffectView` for material backdrops.
+/// Thin wrapper over `NSVisualEffectView` for native macOS translucent backdrops.
 struct VisualEffectView: NSViewRepresentable {
     var material: NSVisualEffectView.Material
-    var blendingMode: NSVisualEffectView.BlendingMode = .withinWindow
+    var blendingMode: NSVisualEffectView.BlendingMode = .behindWindow
 
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
@@ -21,42 +21,103 @@ struct VisualEffectView: NSViewRepresentable {
     }
 }
 
-/// Configures the hosting window for a Gemini-style seamless full-height sidebar:
-/// transparent hidden titlebar, no toolbar, no separator hairline, and full-size content.
+/// Configures the hosting `NSWindow` for a seamless full-height sidebar and canvas:
+/// transparent hidden titlebar, `.fullSizeContentView`, no baseline separator, and
+/// no opaque titlebar backdrop strip.
+///
+/// Uses a dedicated `WindowChromeAnchor` subclass that hooks `viewDidMoveToWindow()`
+/// and `layout()` so the configuration always lands after SwiftUI attaches and
+/// updates the `NSWindow` (avoiding the race where `view.window` was nil in `makeNSView`).
 struct WindowChrome: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            Self.configure(view.window)
-        }
-        return view
+        WindowChromeAnchor()
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async {
-            Self.configure(nsView.window)
+        (nsView as? WindowChromeAnchor)?.applyChrome()
+    }
+
+    @MainActor
+    static func configure(_ window: NSWindow?) {
+        guard let window else { return }
+        if !window.styleMask.contains(.fullSizeContentView) {
+            window.styleMask.insert(.fullSizeContentView)
+        }
+        if !window.titlebarAppearsTransparent {
+            window.titlebarAppearsTransparent = true
+        }
+        if window.titleVisibility != .hidden {
+            window.titleVisibility = .hidden
+        }
+        if window.titlebarSeparatorStyle != .none {
+            window.titlebarSeparatorStyle = .none
+        }
+        if window.toolbar != nil {
+            window.toolbar = nil
+        }
+        // Clear every opaque / visual-effect / pocket decoration inside NSTitlebarContainerView
+        // while keeping the three standard traffic-light NSButtons and their ancestor chain intact.
+        let buttons = [
+            window.standardWindowButton(.closeButton),
+            window.standardWindowButton(.miniaturizeButton),
+            window.standardWindowButton(.zoomButton),
+        ].compactMap { $0 }
+        var keptViews = Set<ObjectIdentifier>()
+        for button in buttons {
+            var cursor: NSView? = button
+            while let current = cursor {
+                keptViews.insert(ObjectIdentifier(current))
+                cursor = current.superview
+            }
+        }
+        if let themeFrame = window.contentView?.superview {
+            for child in themeFrame.subviews {
+                let className = String(describing: type(of: child))
+                if className.contains("Titlebar") {
+                    clearTitlebarBackdrops(in: child, keeping: keptViews)
+                }
+            }
         }
     }
 
     @MainActor
-    private static func configure(_ window: NSWindow?) {
-        guard let window else { return }
-        window.titlebarAppearsTransparent = true
-        window.titleVisibility = .hidden
-        window.titlebarSeparatorStyle = .none
-        if window.toolbar != nil {
-            window.toolbar = nil
+    private static func clearTitlebarBackdrops(in view: NSView, keeping keptViews: Set<ObjectIdentifier>) {
+        if !keptViews.contains(ObjectIdentifier(view)) {
+            if !(view is NSControl) {
+                view.isHidden = true
+                view.alphaValue = 0
+            }
+            return
         }
-        if !window.styleMask.contains(.fullSizeContentView) {
-            window.styleMask.insert(.fullSizeContentView)
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.clear.cgColor
+        for subview in view.subviews {
+            clearTitlebarBackdrops(in: subview, keeping: keptViews)
         }
     }
 }
 
+private final class WindowChromeAnchor: NSView {
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        applyChrome()
+        DispatchQueue.main.async { [weak self] in
+            self?.applyChrome()
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        applyChrome()
+    }
+
+    @MainActor
+    func applyChrome() {
+        WindowChrome.configure(window)
+    }
+}
+
 extension AppearanceMode {
-    /// Light and dark force that scheme. System installs the Mac's current
-    /// scheme. `nil` is not returned: after `preferredColorScheme(.dark)`,
-    /// clearing the override does not restore a light Mac.
     func colorScheme(systemGeneration: Int) -> ColorScheme? {
         if ProcessInfo.processInfo.environment["BANDWAGON_SNAPSHOT_APPEARANCE"] == "dark" {
             return .dark
@@ -72,9 +133,6 @@ extension AppearanceMode {
         }
     }
 
-    /// A concrete appearance. System resolves the current OS style on every
-    /// call. Assigning `nil` after `darkAqua` leaves the last concrete
-    /// appearance in place, so 系统 on a light Mac stays dark.
     var nsAppearance: NSAppearance? {
         switch self {
         case .light: return NSAppearance(named: .aqua)
@@ -84,7 +142,6 @@ extension AppearanceMode {
     }
 }
 
-/// Live OS appearance. `AppleInterfaceStyle` is the Mac setting.
 enum SystemInterfaceStyle {
     static var colorScheme: ColorScheme {
         interfaceIsDark ? .dark : .light
@@ -99,8 +156,6 @@ enum SystemInterfaceStyle {
     }
 }
 
-/// Bumped when the Mac theme changes so a follow-system window re-reads
-/// `SystemInterfaceStyle`. The saved choice stays `.system`.
 @MainActor
 @Observable
 final class SystemAppearance {
@@ -112,7 +167,6 @@ final class SystemAppearance {
     }
 }
 
-/// Pushes the saved appearance onto the process and every window.
 struct WindowAppearance: NSViewRepresentable {
     var mode: AppearanceMode
 
@@ -131,7 +185,6 @@ struct WindowAppearance: NSViewRepresentable {
     }
 
     private static var isApplying = false
-    private static var syncingChrome = false
     private static var generation = 0
     private static var applied: AppearanceMode?
 
@@ -188,77 +241,16 @@ struct WindowAppearance: NSViewRepresentable {
 
     fileprivate static func syncChrome(_ mode: AppearanceMode, window: NSWindow) {
         guard ProcessInfo.processInfo.environment["BANDWAGON_SNAPSHOT_APPEARANCE"] == nil else { return }
-        window.titlebarSeparatorStyle = .none
-        guard window.toolbar != nil else { return }
-        guard !syncingChrome else { return }
-        syncingChrome = true
-        defer { syncingChrome = false }
-
-        let appearance = mode.nsAppearance
-        let content = window.contentView
-        let theme = content?.superview
-        for item in window.toolbar?.items ?? [] {
-            guard let itemView = item.view else { continue }
-            pinItemChain(appearance, from: itemView, content: content, theme: theme)
+        // Re-assert seamless transparent titlebar only on the main content window,
+        // never on attached modal sheets.
+        if window.sheetParent == nil && !window.className.contains("MenuBarExtra") {
+            WindowChrome.configure(window)
         }
-    }
-
-    fileprivate static func pinItemChain(_ mode: AppearanceMode, from start: NSView) {
-        guard let window = start.window else { return }
-        syncChrome(mode, window: window)
-        pinItemChain(
-            mode.nsAppearance,
-            from: start,
-            content: window.contentView,
-            theme: window.contentView?.superview
-        )
-    }
-
-    private static func pinItemChain(
-        _ appearance: NSAppearance?,
-        from start: NSView,
-        content: NSView?,
-        theme: NSView?
-    ) {
-        var current: NSView? = start
-        var hops = 0
-        while let view = current, hops < 5 {
-            if view === content || view === theme { break }
-            let name = String(describing: type(of: view))
-            if name.contains("Titlebar") || name.contains("ThemeFrame") { break }
-            if name.contains("Toolbar") && !name.contains("Item") && !name.contains("Glass") && !name.contains("Button") {
-                break
-            }
-            if view.appearance?.name != appearance?.name {
-                view.appearance = appearance
-            }
-            current = view.superview
-            hops += 1
-        }
-    }
-}
-
-struct ToolbarItemAppearance: NSViewRepresentable {
-    var mode: AppearanceMode
-
-    func makeNSView(context: Context) -> NSView {
-        let view = AppearanceAnchor()
-        view.pinsItemCapsule = true
-        view.mode = mode
-        return view
-    }
-
-    func updateNSView(_ nsView: NSView, context: Context) {
-        guard let anchor = nsView as? AppearanceAnchor else { return }
-        anchor.pinsItemCapsule = true
-        anchor.mode = mode
-        anchor.push()
     }
 }
 
 private final class AppearanceAnchor: NSView {
     var mode: AppearanceMode = .system
-    var pinsItemCapsule = false
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -266,17 +258,9 @@ private final class AppearanceAnchor: NSView {
         DispatchQueue.main.async { [weak self] in self?.push() }
     }
 
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        pinsItemCapsule ? nil : super.hitTest(point)
-    }
-
     fileprivate func push() {
         guard let window else { return }
-        if pinsItemCapsule {
-            WindowAppearance.pinItemChain(mode, from: self)
-        } else {
-            WindowAppearance.syncChrome(mode, window: window)
-        }
+        WindowAppearance.syncChrome(mode, window: window)
     }
 }
 

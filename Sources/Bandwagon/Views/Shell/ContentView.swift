@@ -29,7 +29,6 @@ struct ContentView: View {
             }
         }
 
-        /// Destinations under the wordmark. Settings is pinned to the bottom of the sidebar.
         static var primary: [Tab] {
             allCases.filter { $0 != .settings }
         }
@@ -49,6 +48,7 @@ struct ContentView: View {
                     .zIndex(20)
             }
         }
+        .ignoresSafeArea(.container, edges: .top)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.14), value: model.showQuickSwitcher)
         .onChange(of: model.requestedTabRawValue) { _, raw in
             guard let raw, let target = Tab(rawValue: raw) else { return }
@@ -97,7 +97,6 @@ struct ContentView: View {
             HStack(spacing: 0) {
                 ZStack {
                     pageBackground
-                    // Pages stay mounted so switching back preserves ClientsView filter/search.
                     residentPage(.overview) { OverviewView(selectedTab: $tab) }
                     residentPage(.vps) { VPSView(selectedTab: $tab) }
                     residentPage(.clients) { ClientsView(selectedTab: $tab) }
@@ -138,30 +137,30 @@ struct ContentView: View {
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
-        // Collapsed state: lightweight circular sidebar expand icon right beside the traffic lights.
+        // Collapsed state: lightweight circular sidebar expand button aligned along traffic lights (~12pt top).
         .overlay(alignment: .topLeading) {
             if !isSidebarExpanded {
                 SidebarChromeIconButton(
                     systemName: "sidebar.left",
                     helpText: "展开侧边栏 (⌃⌘S)",
-                    circular: true
+                    showsBorderWhenIdle: true
                 ) {
                     isSidebarExpanded = true
                 }
                 .padding(.leading, 78)
-                .padding(.top, 7)
+                .padding(.top, Theme.topBarInset)
                 .transition(.opacity)
             }
         }
-        // Top-right floating status & manual refresh capsule (`● 正常 · 刚刚 ↻`).
+        // Top-right floating status & manual refresh capsule aligned on the same top centerline.
         .overlay(alignment: .topTrailing) {
             CanvasStatusCapsule { destination in
                 tab = destination
             }
-            .padding(.top, 7)
+            .padding(.top, Theme.topBarInset)
             .padding(.trailing, 20)
         }
-        // Transient 2s toast capsule for clipboard actions only (no permanent bottom bar).
+        // Transient 2s toast capsule for clipboard actions only.
         .overlay(alignment: .bottom) {
             if let toast = model.toastMessage {
                 FloatingToastCapsule(message: toast)
@@ -204,29 +203,28 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Top chrome row: aligns directly on the same line as red/yellow/green traffic lights,
-            // housing the quick-jump search icon and the sidebar collapse button.
-            HStack(spacing: 6) {
+            // Top chrome row aligned directly along the traffic-light centerline (~12pt top inset).
+            HStack(spacing: 4) {
                 Color.clear
-                    .frame(width: 68, height: 28)
+                    .frame(width: 68, height: 26)
                 Spacer(minLength: 4)
                 SidebarChromeIconButton(
                     systemName: "magnifyingglass",
                     helpText: "快速跳转 (⌘K)",
-                    circular: true
+                    showsBorderWhenIdle: false
                 ) {
                     model.showQuickSwitcher = true
                 }
                 SidebarChromeIconButton(
                     systemName: "sidebar.left",
                     helpText: "收起侧边栏 (⌃⌘S)",
-                    circular: true
+                    showsBorderWhenIdle: false
                 ) {
                     isSidebarExpanded = false
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.top, 7)
+            .padding(.top, Theme.topBarInset)
             .padding(.bottom, 12)
 
             HStack(spacing: 9) {
@@ -288,7 +286,13 @@ struct ContentView: View {
                 .padding(.bottom, 14)
         }
         .frame(maxHeight: .infinity)
-        .background(Theme.sidebarBackdrop.ignoresSafeArea())
+        .background {
+            ZStack {
+                VisualEffectView(material: .sidebar, blendingMode: .behindWindow)
+                Theme.sidebarBackdrop
+            }
+            .ignoresSafeArea()
+        }
     }
 
     private var serviceNotices: [(title: String, message: String, tab: Tab)] {
@@ -324,7 +328,7 @@ struct ContentView: View {
 private struct SidebarChromeIconButton: View {
     let systemName: String
     let helpText: String
-    var circular: Bool = true
+    var showsBorderWhenIdle: Bool = false
     let action: () -> Void
 
     @State private var hovered = false
@@ -335,15 +339,17 @@ private struct SidebarChromeIconButton: View {
             Image(systemName: systemName)
                 .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(hovered ? Color.primary : Theme.secondaryText)
-                .frame(width: 28, height: 28)
+                .frame(width: 26, height: 26)
                 .background(
-                    hovered ? Theme.rowPressed : Theme.fill.opacity(0.65),
+                    hovered ? Theme.rowPressed : (showsBorderWhenIdle ? Theme.surface : Color.clear),
                     in: Circle()
                 )
-                .overlay(
-                    Circle()
-                        .strokeBorder(Theme.hairline, lineWidth: 1)
-                )
+                .overlay {
+                    if showsBorderWhenIdle || hovered {
+                        Circle()
+                            .strokeBorder(Theme.border, lineWidth: 1)
+                    }
+                }
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -371,7 +377,7 @@ private struct FloatingToastCapsule: View {
         }
         .padding(.horizontal, 14)
         .frame(height: 34)
-        .background(Theme.elevated, in: Capsule())
+        .background(Theme.surface, in: Capsule())
         .overlay(Capsule().strokeBorder(Theme.border, lineWidth: 1))
         .shadow(color: Theme.panelShadowAmbient, radius: 14, y: 6)
         .accessibilityElement(children: .combine)
@@ -400,13 +406,13 @@ private struct QuickJumpPill: View {
                     .foregroundStyle(Theme.tertiaryText)
             }
             .padding(.horizontal, 11)
-            .frame(height: 32)
+            .frame(height: 31)
             .background(
-                hovered ? Theme.rowPressed : Theme.fill.opacity(0.65),
-                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+                hovered ? Theme.rowPressed : Theme.fill.opacity(0.75),
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .strokeBorder(Theme.hairline, lineWidth: 1)
             )
             .contentShape(Rectangle())
@@ -420,7 +426,7 @@ private struct QuickJumpPill: View {
     }
 }
 
-/// Sidebar navigation row: monochrome SF Symbol + soft neutral grey rounded
+/// Sidebar navigation row: monochrome SF Symbol + soft cool-neutral rounded
 /// capsule fill when selected (zero blue outline, zero blue fill).
 private struct SidebarButton: View {
     @Environment(AppModel.self) private var model
@@ -511,7 +517,7 @@ private struct NeutralSidebarButtonStyle: ButtonStyle {
         @State private var hovered = false
 
         var body: some View {
-            let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+            let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
             label
                 .background(fill, in: shape)
                 .contentShape(shape)

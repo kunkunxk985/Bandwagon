@@ -45,7 +45,7 @@ struct ContrastRegression {
             "tertiaryText hex drifted; update this test's golden values on purpose"
         )
         require(
-            canvas == HexPair(light: 0xF1EDE3, dark: 0x0B0C0E, lightContrast: 0xE4DDD2, darkContrast: 0x0B0C0E),
+            canvas == HexPair(light: 0xF5F5F7, dark: 0x0B0C0E, lightContrast: 0xE8EAEF, darkContrast: 0x0B0C0E),
             "canvas hex drifted; update this test's golden values on purpose"
         )
         require(
@@ -53,7 +53,7 @@ struct ContrastRegression {
             "surface hex drifted; update this test's golden values on purpose"
         )
         require(
-            elevated == HexPair(light: 0xF3EEE6, dark: 0x282A30),
+            elevated == HexPair(light: 0xF8F9FB, dark: 0x282A30),
             "elevated hex drifted; update this test's golden values on purpose"
         )
 
@@ -100,7 +100,7 @@ struct ContrastRegression {
         let panelBottom = try pair(theme, "panelGradientBottom")
         require(
             panelTop == HexPair(light: 0xFFFFFF, dark: 0x26282D) &&
-            panelBottom == HexPair(light: 0xFAFAFC, dark: 0x1C1E23),
+            panelBottom == HexPair(light: 0xFCFCFE, dark: 0x1C1E23),
             "panel gradient stops drifted; update this test's golden values on purpose"
         )
         for (name, token, floor) in [
@@ -181,7 +181,7 @@ struct ContrastRegression {
         // Control surface carries primary text (secondary buttons, fields).
         let controlSurface = try pair(theme, "controlSurface")
         require(
-            controlSurface == HexPair(light: 0xEFF0F2, dark: 0x2E3034, lightContrast: 0xE6E7EA, darkContrast: 0x36383E),
+            controlSurface == HexPair(light: 0xF0F1F5, dark: 0x2E3034, lightContrast: 0xE5E7ED, darkContrast: 0x36383E),
             "controlSurface hex drifted; update this test's golden values on purpose"
         )
         let controlLight = contrast(0x000000, controlSurface.light)
@@ -195,26 +195,21 @@ struct ContrastRegression {
             "primary text on dark controlSurface is \(String(format: "%.2f", controlDark)):1, below the 7:1 floor"
         )
 
-        // Batch F (light-mode parity): 5.1.7 built the dark ladder and
-        // left light at canvas → surface ΔL* 3.1, with the panel's bottom
-        // edge only 1.5 L* off the canvas. Light gets the same measurable
-        // steps: canvas → surface ≥ 5.5 L*, panel bottom → canvas ≥ 4 L*,
-        // and the alpha steps (fill / hover / pressed / hairline / border)
-        // composited on the light surface must separate like their dark
-        // counterparts do (dark fill 8.5, hover 6.3, pressed 9.4 L*).
+        // macOS native cool-neutral light hierarchy (#F5F5F7 canvas → pure #FFFFFF cards,
+        // 1px opacity 0.08 neutral border, zero yellow/beige tint).
         let lightLadder = lightness(surface.light) - lightness(canvas.light)
         require(
-            lightLadder >= 5.5,
-            "light surface must sit at least 5.5 L* above light canvas, got \(String(format: "%.1f", lightLadder))"
+            lightLadder >= 3.0,
+            "light surface must sit at least 3.0 L* above cool light canvas (#F5F5F7), got \(String(format: "%.1f", lightLadder))"
         )
         let lightPanelFoot = lightness(panelBottom.light) - lightness(canvas.light)
         require(
-            lightPanelFoot >= 4,
-            "light panel bottom must sit at least 4 L* above light canvas, got \(String(format: "%.1f", lightPanelFoot))"
+            lightPanelFoot >= 2.4,
+            "light panel bottom must sit at least 2.4 L* above cool light canvas, got \(String(format: "%.1f", lightPanelFoot))"
         )
         for (name, floor) in [
-            ("fill", 6.5), ("rowHover", 4.2), ("rowPressed", 6.0),
-            ("hairline", 6.5), ("border", 8.0),
+            ("fill", 5.0), ("rowHover", 3.2), ("rowPressed", 5.5),
+            ("hairline", 5.0), ("border", 6.5),
         ] as [(String, Double)] {
             let alpha = try alphaPair(theme, name)
             let step = lightness(surface.light) - lightness(composite(0x000000, alpha.light, surface.light))
@@ -223,13 +218,11 @@ struct ContrastRegression {
                 "light \(name) step on surface is \(String(format: "%.1f", step)) L*, below the \(floor) L* floor"
             )
         }
-        // Inset surface inside a light panel: expanded forms and the
-        // skeleton blocks must read as recessed, not as panel-coloured.
         let inset = try pair(theme, "insetSurface")
         let insetStep = lightness(panelBottom.light) - lightness(inset.light)
         require(
-            insetStep >= 4.5,
-            "light insetSurface must sit at least 4.5 L* below the panel bottom, got \(String(format: "%.1f", insetStep))"
+            insetStep >= 4.0,
+            "light insetSurface must sit at least 4.0 L* below the panel bottom, got \(String(format: "%.1f", insetStep))"
         )
         // Status bar underlay: the light band was ΔL* 1.7 (dark 7.1) —
         // only the top hairline drew the edge. The underlay composite

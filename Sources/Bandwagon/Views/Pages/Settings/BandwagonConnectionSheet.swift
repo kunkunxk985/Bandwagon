@@ -2,13 +2,12 @@ import SwiftUI
 
 /// Centered native macOS Modal Sheet for Bandwagon connection & account management.
 ///
-/// - Default primary flow: official account email + password direct login via
-///   pre-warmed ephemeral `WKWebView`, automatically extracting `VEID` and
-///   `api_key` into macOS Keychain and immediately destroying the password in memory.
-/// - Smoothly expands an inline verification view ONLY if 2FA or human verification triggers.
-/// - Collapsible bottom-left `"手动输入 API"` fallback (`VEID`, `API Key`, and
-///   tucked-away `API 地址`).
-/// - Handles account switching, re-verification, and disconnecting in-place.
+/// - When unconnected (or switching accounts): defaults to official account
+///   email + password direct login via pre-warmed ephemeral `WKWebView`, with
+///   inline 2FA/CAPTCHA expansion and bottom-left `"手动输入 API"` fallback.
+/// - When already connected: presents a clean connected management state
+///   (live connectivity test, switch account, or disconnect) without dumping
+///   an empty disabled login form in front of the user.
 struct BandwagonConnectionSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -16,6 +15,7 @@ struct BandwagonConnectionSheet: View {
 
     @StateObject private var webAuth = BandwagonWebAuthCoordinator()
 
+    @State private var switchingAccount = false
     @State private var email = ""
     @State private var password = ""
     @State private var manualExpanded = false
@@ -29,6 +29,7 @@ struct BandwagonConnectionSheet: View {
     @State private var working = false
 
     private var isConnected: Bool { model.settings.bwhReady }
+    private var showsCredentialForm: Bool { !isConnected || switchingAccount }
 
     private var primaryButtonTitle: String {
         manualExpanded ? "验证并连接" : "登录"
@@ -47,33 +48,38 @@ struct BandwagonConnectionSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             ModalSheetHeader(
-                title: isConnected ? "管理 Bandwagon" : "连接 Bandwagon",
+                title: showsCredentialForm ? "连接 Bandwagon" : "管理 Bandwagon",
                 disabled: working,
                 onClose: closeSheet
             )
 
-            if isConnected {
-                connectedStatusBar
-            }
-
-            if !manualExpanded {
-                directLoginSection
+            if !showsCredentialForm {
+                connectedManagementSection
             } else {
-                manualApiSection
-            }
+                if !manualExpanded {
+                    directLoginSection
+                } else {
+                    manualApiSection
+                }
 
-            if feedback != .idle {
-                SheetInlineFeedbackView(feedback: feedback)
-                    .transition(.opacity)
-            }
+                if feedback != .idle {
+                    SheetInlineFeedbackView(feedback: feedback)
+                        .transition(.opacity)
+                }
 
-            footerActions
+                credentialFooterActions
+            }
         }
         .padding(24)
         .frame(width: Theme.connectionSheetWidth)
+        .presentationBackground(Theme.surface)
         .animation(
             reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88),
             value: manualExpanded
+        )
+        .animation(
+            reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88),
+            value: switchingAccount
         )
         .animation(
             reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.88),
@@ -86,7 +92,9 @@ struct BandwagonConnectionSheet: View {
             manualApiBase = model.settings.bwhApiBase.isEmpty
                 ? "https://api.64clouds.com/v1"
                 : model.settings.bwhApiBase
-            webAuth.prewarm()
+            if !isConnected {
+                webAuth.prewarm()
+            }
         }
         .onDisappear {
             password = ""
@@ -102,38 +110,81 @@ struct BandwagonConnectionSheet: View {
         return false
     }
 
-    // MARK: - Sections
+    // MARK: - Connected Overview
 
-    private var connectedStatusBar: some View {
-        HStack(spacing: 8) {
-            Circle()
-                .fill(model.overview.bwh?.error == nil ? Theme.success : Theme.danger)
-                .frame(width: 7, height: 7)
-            Text(SettingsMasking.bandwagonSummary(settings: model.settings, bwh: model.overview.bwh))
-                .font(Theme.ui(12.5, weight: .medium))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-
-            Spacer(minLength: 8)
-
-            Button("重连测试") {
-                Task { await verifyAndPersist(veid: model.settings.bwhVeid, apiKey: model.settings.bwhApiKey, apiBase: model.settings.bwhApiBase, closeOnPass: false) }
+    private var connectedManagementSection: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(model.overview.bwh?.error == nil ? Theme.success : Theme.danger)
+                    .frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(SettingsMasking.bandwagonSummary(settings: model.settings, bwh: model.overview.bwh))
+                        .font(Theme.ui(14, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text(model.overview.bwh?.error ?? "已通过本机钥匙串加密连接")
+                        .font(Theme.ui(12))
+                        .foregroundStyle(model.overview.bwh?.error == nil ? Theme.secondaryText : Theme.pillDangerText)
+                        .lineLimit(2)
+                }
+                Spacer(minLength: 8)
             }
-            .buttonStyle(TextActionButtonStyle(color: Theme.secondaryText))
-            .focusEffectDisabled()
-            .disabled(working)
+            .padding(14)
+            .background(Theme.sheetFieldFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Theme.border, lineWidth: 1)
+            )
 
-            Button("断开") {
-                Task { await disconnectService() }
+            if feedback != .idle {
+                SheetInlineFeedbackView(feedback: feedback)
+                    .transition(.opacity)
             }
-            .buttonStyle(TextActionButtonStyle(color: Theme.pillDangerText))
-            .focusEffectDisabled()
-            .disabled(working)
+
+            HStack(spacing: 12) {
+                Button("切换账号") {
+                    feedback = .idle
+                    manualExpanded = false
+                    switchingAccount = true
+                    webAuth.prewarm()
+                }
+                .buttonStyle(TextActionButtonStyle(color: Theme.secondaryText))
+                .focusEffectDisabled()
+                .disabled(working)
+
+                Button("断开") {
+                    Task { await disconnectService() }
+                }
+                .buttonStyle(TextActionButtonStyle(color: Theme.pillDangerText))
+                .focusEffectDisabled()
+                .disabled(working)
+
+                Spacer()
+
+                Button("重连测试") {
+                    Task {
+                        await verifyAndPersist(
+                            veid: model.settings.bwhVeid,
+                            apiKey: model.settings.bwhApiKey,
+                            apiBase: model.settings.bwhApiBase,
+                            closeOnPass: false
+                        )
+                    }
+                }
+                .buttonStyle(SecondaryButtonStyle(size: .medium))
+                .focusEffectDisabled()
+                .disabled(working)
+
+                Button("完成", action: closeSheet)
+                    .buttonStyle(PrimaryButtonStyle(size: .medium))
+                    .focusEffectDisabled()
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(working)
+            }
         }
-        .padding(.horizontal, 12)
-        .frame(height: 36)
-        .background(Theme.fill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
+
+    // MARK: - Credential Forms
 
     private var directLoginSection: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -145,7 +196,7 @@ struct BandwagonConnectionSheet: View {
 
             FlatSheetField(
                 label: "密码",
-                placeholder: "••••••••",
+                placeholder: "请输入密码",
                 text: $password,
                 isSecure: true
             )
@@ -180,7 +231,7 @@ struct BandwagonConnectionSheet: View {
 
             FlatSheetField(
                 label: "API Key",
-                placeholder: "private_••••••••",
+                placeholder: "请输入 private_ 开头密钥",
                 text: $manualApiKey,
                 isSecure: true
             )
@@ -214,7 +265,7 @@ struct BandwagonConnectionSheet: View {
         }
     }
 
-    private var footerActions: some View {
+    private var credentialFooterActions: some View {
         VStack(alignment: .leading, spacing: 14) {
             Button {
                 feedback = .idle
@@ -235,11 +286,19 @@ struct BandwagonConnectionSheet: View {
             HStack(spacing: 10) {
                 Spacer()
 
-                Button("取消", action: closeSheet)
-                    .buttonStyle(SecondaryButtonStyle(size: .medium))
-                    .focusEffectDisabled()
-                    .keyboardShortcut(.cancelAction)
-                    .disabled(working)
+                Button("取消") {
+                    if isConnected && switchingAccount {
+                        password = ""
+                        feedback = .idle
+                        switchingAccount = false
+                    } else {
+                        closeSheet()
+                    }
+                }
+                .buttonStyle(SecondaryButtonStyle(size: .medium))
+                .focusEffectDisabled()
+                .keyboardShortcut(.cancelAction)
+                .disabled(working)
 
                 Button(primaryButtonTitle, action: submitPrimary)
                     .buttonStyle(PrimaryButtonStyle(size: .medium))

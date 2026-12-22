@@ -13,8 +13,6 @@ struct TrafficHistoryChart: View {
         sampleCache.buckets(for: points, range: range)
     }
 
-    /// Derived from the very buckets the chart draws, so the summary row can never
-    /// disagree with the plotted series about a range's totals.
     private var summary: TrafficSummary {
         TrafficChartData.summary(for: visibleBuckets)
     }
@@ -59,19 +57,15 @@ struct TrafficHistoryChart: View {
             TrafficMetric(
                 title: "区间下载",
                 value: TrafficChartData.valueLabel(summary.inboundTotal),
-                color: Theme.series2
+                color: Theme.chartDownload
             )
             StatDivider(height: 38)
             TrafficMetric(
                 title: "区间上传",
                 value: TrafficChartData.valueLabel(summary.outboundTotal),
-                color: Theme.accent,
-                dashed: true
+                color: Theme.chartUpload
             )
             StatDivider(height: 38)
-            // Combined, not single-direction: this tile sits beside the average, and
-            // the average is combined too. Reporting a single-direction peak here
-            // made it read as smaller than the average, which looks broken.
             TrafficMetric(
                 title: "单日/时段峰值",
                 value: TrafficChartData.valueLabel(summary.combinedPeak),
@@ -86,8 +80,6 @@ struct TrafficHistoryChart: View {
         }
     }
 
-    /// Mean combined transfer per bucket. Replaces a tile that only echoed the range
-    /// picker back at the reader.
     private var perBucketAverage: Int {
         guard !visibleBuckets.isEmpty else { return 0 }
         let combined = summary.inboundTotal.addingReportingOverflow(summary.outboundTotal)
@@ -112,10 +104,6 @@ struct TrafficHistoryChart: View {
 
     private var chart: some View {
         Chart {
-            // Two translucent series areas from the baseline, one per
-            // direction (H3): the fills carry each series' colour, so the
-            // areas are distinguishable without the lines. The lines still
-            // carry the dash encoding — solid download, dashed upload.
             ForEach(visibleBuckets) { bucket in
                 AreaMark(
                     x: .value("时间", bucket.date),
@@ -140,7 +128,7 @@ struct TrafficHistoryChart: View {
                     y: .value("下载", Double(bucket.inbound)),
                     series: .value("方向", "下载")
                 )
-                .foregroundStyle(Theme.series2)
+                .foregroundStyle(Theme.chartDownload)
                 .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(.linear)
 
@@ -149,8 +137,8 @@ struct TrafficHistoryChart: View {
                     y: .value("上传", Double(bucket.outbound)),
                     series: .value("方向", "上传")
                 )
-                .foregroundStyle(Theme.accent)
-                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round, dash: [5, 3]))
+                .foregroundStyle(Theme.chartUpload)
+                .lineStyle(StrokeStyle(lineWidth: 1.8, lineCap: .round, lineJoin: .round))
                 .interpolationMethod(.linear)
 
                 if let hoveredDate, abs(hoveredDate.timeIntervalSince(bucket.date)) < 1 {
@@ -163,28 +151,28 @@ struct TrafficHistoryChart: View {
                         y: .value("下载", Double(bucket.inbound))
                     )
                     .symbolSize(96)
-                    .foregroundStyle(Theme.series2.opacity(0.22))
+                    .foregroundStyle(Theme.chartDownload.opacity(0.22))
 
                     PointMark(
                         x: .value("时间", bucket.date),
                         y: .value("下载", Double(bucket.inbound))
                     )
                     .symbolSize(36)
-                    .foregroundStyle(Theme.series2)
+                    .foregroundStyle(Theme.chartDownload)
 
                     PointMark(
                         x: .value("时间", bucket.date),
                         y: .value("上传", Double(bucket.outbound))
                     )
                     .symbolSize(96)
-                    .foregroundStyle(Theme.accent.opacity(0.22))
+                    .foregroundStyle(Theme.chartUpload.opacity(0.22))
 
                     PointMark(
                         x: .value("时间", bucket.date),
                         y: .value("上传", Double(bucket.outbound))
                     )
                     .symbolSize(36)
-                    .foregroundStyle(Theme.accent)
+                    .foregroundStyle(Theme.chartUpload)
                 }
             }
         }
@@ -234,11 +222,6 @@ struct TrafficHistoryChart: View {
                                 }
                                 let plotX = location.x - frame.origin.x
                                 guard let date: Date = proxy.value(atX: plotX) else { return }
-                                // Snaps to a bucket, so the overwhelming majority
-                                // of mouse moves are a no-op write. Assigning on
-                                // every pixel of movement re-rendered the chart,
-                                // the axis labels and the summary row at the
-                                // pointer's frame rate.
                                 let nearest = nearestBucketDate(to: date)
                                 if hoveredDate != nearest { hoveredDate = nearest }
                             case .ended:
@@ -249,9 +232,6 @@ struct TrafficHistoryChart: View {
             }
         }
         .padding(.trailing, 10)
-        // Reserve room under the plot for the hand-drawn date labels:
-        // without it they sit past the chart's bottom edge and the card
-        // clips them (seen on the user's Mac, 2026-12-16).
         .padding(.bottom, 20)
         .frame(height: 300)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: range)
@@ -259,8 +239,6 @@ struct TrafficHistoryChart: View {
         .accessibilityLabel(chartAccessibilityLabel)
     }
 
-    /// Plain-language summary of the plotted range, so the chart is usable
-    /// without seeing it. The focus card below still carries the hovered day.
     private var chartAccessibilityLabel: String {
         let span: String
         switch range {
@@ -277,8 +255,6 @@ struct TrafficHistoryChart: View {
         case .day:
             return DateFormats.string("HH:mm", date)
         case .week, .month:
-            // The newest bucket is a partial day. Left as a bare date it reads as a
-            // collapse in traffic, so it is named for what it actually is.
             if Calendar.current.isDateInToday(date) { return "今日" }
             return DateFormats.string(range == .week ? "M/d E" : "M/d", date)
         case .all:
@@ -286,10 +262,6 @@ struct TrafficHistoryChart: View {
         }
     }
 
-    /// 自绘横轴标签：本机 Charts 会把系统 AxisValueLabel 的左缘钉在刻度上（整字宽右偏、
-    /// 最右标签被裁切），故弃用系统标签；用 plotFrame 原点 + position(forX:)（绘图区局部坐标）
-    /// 精确居中。右缘不按半个标签宽夹紧——绘图区最右刻度几乎就是框右缘，夹紧会把最右标签
-    /// 拉左半个字宽；改由 Chart 上的尾随留白（.padding(.trailing, 10)）给最右标签腾整字位置。
     @ViewBuilder
     private func xAxisLabels(proxy: ChartProxy, geometry: GeometryProxy) -> some View {
         if let anchor = proxy.plotFrame {
@@ -394,13 +366,12 @@ private struct FocusCard: View {
             TrafficLegendValue(
                 title: "下载",
                 value: TrafficChartData.valueLabel(bucket.inbound),
-                color: Theme.series2
+                color: Theme.chartDownload
             )
             TrafficLegendValue(
                 title: "上传",
                 value: TrafficChartData.valueLabel(bucket.outbound),
-                color: Theme.accent,
-                dashed: true
+                color: Theme.chartUpload
             )
             HStack(spacing: 6) {
                 Text("合计")
@@ -419,24 +390,15 @@ private struct FocusCard: View {
 private struct TrafficMetric: View {
     let title: String
     let value: String
-    /// Series colour when the figure belongs to one plotted line; nil for derived
-    /// figures, which then carry no swatch.
     let color: Color?
-    /// Upload is dashed in the plot, so its sample is dashed too — the same
-    /// line-sample vocabulary as the mini card and focus card (Batch H;
-    /// this row kept the old square swatch).
-    var dashed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if let color {
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: 2))
-                        path.addLine(to: CGPoint(x: 14, y: 2))
-                    }
-                    .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dashed ? [4, 3] : []))
-                    .frame(width: 14, height: 4)
+                    Circle()
+                        .fill(color)
+                        .frame(width: 7.5, height: 7.5)
                 }
                 Text(title)
                     .font(Theme.label)
@@ -457,16 +419,12 @@ private struct TrafficLegendValue: View {
     let title: String
     let value: String
     let color: Color
-    var dashed: Bool = false
 
     var body: some View {
-        HStack(spacing: 7) {
-            Path { path in
-                path.move(to: CGPoint(x: 0, y: 2))
-                path.addLine(to: CGPoint(x: 14, y: 2))
-            }
-            .stroke(color, style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: dashed ? [4, 3] : []))
-            .frame(width: 14, height: 4)
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color)
+                .frame(width: 7.5, height: 7.5)
             Text(title)
                 .font(Theme.label)
                 .foregroundStyle(Theme.secondaryText)
