@@ -38,7 +38,10 @@ struct UICompositionRegression {
         let fetchFonts = try source("scripts/fetch-fonts.sh")
         let connectionFields = try source("Sources/Bandwagon/Views/Components/ConnectionFields.swift")
 
-        // 1. Gemini macOS seamless full-height sidebar & hidden titlebar (zero white strip, traffic lights preserved)
+        // 1. Seamless full-height sidebar, intact traffic lights, 0.06 sidebar divider, and collapsed-only top magnifyingglass
+        let sidebarSectionStart = contentView.range(of: "private var sidebar: some View")?.lowerBound ?? contentView.endIndex
+        let sidebarSectionEnd = contentView.range(of: "private var serviceNotices")?.lowerBound ?? contentView.endIndex
+        let expandedSidebarBody = contentView[sidebarSectionStart..<sidebarSectionEnd]
         require(
             app.contains(".windowStyle(.hiddenTitleBar)") &&
             !app.contains(".windowStyle(.titleBar)") &&
@@ -58,12 +61,15 @@ struct UICompositionRegression {
             !contentView.contains("NavigationSplitView") &&
             !contentView.contains(".toolbar {") &&
             contentView.contains("isSidebarExpanded") &&
+            contentView.contains("Theme.sidebarDivider") &&
+            contentView.contains("if !isSidebarExpanded") &&
             contentView.contains("systemName: \"magnifyingglass\"") &&
-            contentView.contains("systemName: \"sidebar.left\"") &&
+            !expandedSidebarBody.contains("systemName: \"magnifyingglass\"") &&
+            expandedSidebarBody.contains("systemName: \"sidebar.left\"") &&
             contentView.contains("Theme.sidebarNeutralSelection") &&
             !contentView.contains("Theme.sidebarHighlight") &&
             contentView.contains("foregroundStyle(isSelected ? Color.primary : Theme.secondaryText)"),
-            "Main window must use .hiddenTitleBar with a full-height seamless sidebar, cleared titlebar/scroll pockets, intact traffic-light subviews, monochrome symbols, and soft neutral capsule selection"
+            "Main window must use .hiddenTitleBar with a 0.06 sidebar divider, hide the duplicate top magnifyingglass when expanded, and show it only when collapsed"
         )
 
         // 2. No bottom status bar; floating top-right status & refresh capsule
@@ -77,7 +83,7 @@ struct UICompositionRegression {
             "Full-width bottom status bar must stay removed in favour of the top-right floating status capsule"
         )
 
-        // 3. Minimalist flat Settings page (aligned baseline with Overview, 640pt left-aligned form)
+        // 3. Symmetrical 600pt centered Settings page, 48pt top padding, 11pt version footnote, 12pt subtitles, 7pt micro-fill buttons, hidden duplicate dropdown arrow, and .small Toggles
         require(
             !settings.contains("bwhOpen") &&
             !settings.contains("xuiOpen") &&
@@ -86,21 +92,32 @@ struct UICompositionRegression {
             !settings.contains("高级") &&
             !settings.contains(".popover(") &&
             !settings.contains("ConnectionFields.") &&
+            !settings.contains("Capsule().strokeBorder") &&
             settings.contains(".sheet(item: $activeModal)") &&
             settings.contains("title: \"Bandwagon\"") &&
+            settings.contains("disconnectedSubtitle: \"未绑定 KiwiVM 账号\"") &&
             settings.contains("title: \"3X-UI\"") &&
+            settings.contains("disconnectedSubtitle: \"未连接 3X-UI 节点面板\"") &&
             settings.contains("Text(\"登录\")") &&
             settings.contains("Text(\"管理\")") &&
             settings.contains("chevron.right") &&
             settings.contains("sectionHeading(\"连接\")") &&
             settings.contains("sectionHeading(\"偏好\")") &&
-            settings.contains("PageHeader(title: \"设置\")\n                    .pageHeaderInsets()") &&
+            settings.contains("PageHeader(title: \"设置\")") &&
             settings.contains(".frame(maxWidth: Theme.settingsColumnWidth, alignment: .leading)") &&
-            theme.contains("static let settingsColumnWidth: CGFloat = 640"),
-            "Settings main page must align its PageHeader baseline identically with Overview and left-align its 640pt form container"
+            settings.contains(".padding(.top, 48)") &&
+            settings.contains(".frame(maxWidth: .infinity, alignment: .center)") &&
+            settings.contains("versionFootnote") &&
+            settings.contains(".font(Theme.ui(11))") &&
+            settings.contains("SubtleMicroFillButton(") &&
+            settings.contains(".menuIndicator(.hidden)") &&
+            occurrences(of: ".controlSize(.small)", in: settings) >= 3 &&
+            theme.contains("static let settingsColumnWidth: CGFloat = 600") &&
+            theme.contains("static let controlRadius: CGFloat = 7"),
+            "Settings must center a single 600pt column with 48pt top inset, centered 11pt version footnote, 12pt row subtitles, borderless 7pt micro-fill controls, single-arrow dropdown, and .small switches"
         )
 
-        // 4. Centered Modal Sheets + Ephemeral WKWebView Bandwagon account login + manual fallback
+        // 4. Centered Modal Sheets + Ephemeral WKWebView Bandwagon account login (/services + CSV API export + KiwiVM fallback)
         require(
             bwhWebAuth.contains("WKWebsiteDataStore.nonPersistent()") &&
             bwhWebAuth.contains("func prewarm()") &&
@@ -108,6 +125,10 @@ struct UICompositionRegression {
             bwhWebAuth.contains("wipeTransientSecrets()") &&
             bwhWebAuth.contains("case verificationRequired") &&
             bwhWebAuth.contains("struct BandwagonInlineVerificationWebView") &&
+            bwhWebAuth.contains("parseCsvCredentials") &&
+            bwhWebAuth.contains("'/services'") &&
+            bwhWebAuth.contains("'/clientarea.php?action=products'") &&
+            !bwhWebAuth.contains("clientarea.php?action=services") &&
             bwhSheet.contains("label: \"邮箱\"") &&
             bwhSheet.contains("label: \"密码\"") &&
             bwhSheet.contains("手动输入 API") &&
@@ -126,7 +147,7 @@ struct UICompositionRegression {
             !xuiSheet.contains("maxWidth: .infinity") &&
             !allSettingsSources.contains("$draft.xuiApiToken") &&
             !allSettingsSources.contains("$draft.xuiTwoFactor"),
-            "Connection Modal Sheets must use flat fields, right-aligned compact Cancel/Action buttons, inline verification feedback, and ephemeral non-persistent WKWebView account login with manual API fallback"
+            "Connection Modal Sheets must use flat fields, right-aligned compact Cancel/Action buttons, and real /services + CSV API export extraction in BandwagonWebAuthCoordinator"
         )
 
         require(
@@ -447,7 +468,7 @@ struct UICompositionRegression {
             "Onboarding back navigation and Settings StatusBanner dwell rules hold"
         )
 
-        print("PASS unified flat card surfaces, full-height seamless sidebar, single-line de-nested ForecastStrip, slate-blue solid-dot 7-day chart, 60-30-10 TopClientRow, and aligned 640pt Settings baseline")
+        print("PASS centered 600pt Settings column, three-tier Dark/Light hierarchy, collapsed-only top search, 7pt micro-fill controls, and /services CSV extraction")
     }
 
     private static func source(_ path: String) throws -> String {
