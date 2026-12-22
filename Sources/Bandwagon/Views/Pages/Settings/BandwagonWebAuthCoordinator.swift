@@ -4,14 +4,15 @@ import SwiftUI
 import WebKit
 
 /// Ephemeral, non-persistent background `WKWebView` coordinator that signs into
-/// BandwagonHost's official Client Area, steps into KiwiVM `?mode=api`, and
+/// BandwagonHost's official Client Area, steps into KiwiVM `main-exec.php?mode=api`
+/// (handling KiwiVM's `<frameset>` layout and popup/new-window SSO links), and
 /// extracts `(VEID, api_key)` without ever persisting account passwords or cookies.
 ///
 /// If 2FA or human verification (Turnstile / reCAPTCHA / image captcha) appears,
 /// publishes `.verificationRequired` so the Modal Sheet smoothly expands the live
 /// web verification area in-place.
 @MainActor
-final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigationDelegate {
+final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigationDelegate, WKUIDelegate {
     enum Phase: Equatable {
         case idle
         case authenticating(String)
@@ -35,10 +36,14 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
     private var prewarmed = false
     private var activeAttempt = false
     private var submittedCredentials = false
+    private var visitedServicesPage = false
+    private var visitedProductDetails = false
     private var clickedShowKey = false
+    private var framesetRetryCount = 0
     private var pendingEmail: String?
     private var pendingPassword: String?
     private var timeoutTask: Task<Void, Never>?
+    private var pollTask: Task<Void, Never>?
 
     override init() {
         let store = WKWebsiteDataStore.nonPersistent()
@@ -49,6 +54,7 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         self.webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 420, height: 280), configuration: config)
         super.init()
         self.webView.navigationDelegate = self
+        self.webView.uiDelegate = self
     }
 
     /// Pre-warms the hidden non-persistent `WKWebView` against the official login
@@ -57,7 +63,7 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         guard !prewarmed else { return }
         prewarmed = true
         mirrorIndex = 0
-        webView.load(URLRequest(url: loginMirrors[0], timeoutInterval: 20))
+        webView.load(URLRequest(url: loginMirrors[0], timeoutInterval: 25))
     }
 
     /// Starts automated sign-in and credential extraction, wiping `password`
@@ -65,7 +71,6 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
     func startLogin(email: String, password: inout String) {
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let secret = password
-        // Wipe caller buffer immediately so plain password does not linger in view state.
         password = ""
 
         guard !trimmedEmail.isEmpty, !secret.isEmpty else {
@@ -74,15 +79,19 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         }
 
         timeoutTask?.cancel()
+        pollTask?.cancel()
         activeAttempt = true
         submittedCredentials = false
+        visitedServicesPage = false
+        visitedProductDetails = false
         clickedShowKey = false
+        framesetRetryCount = 0
         pendingEmail = trimmedEmail
         pendingPassword = secret
         phase = .authenticating("正在连接搬瓦工安全登录页…")
 
         timeoutTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(45))
+            try? await Task.sleep(for: .seconds(50))
             guard !Task.isCancelled, let self, self.activeAttempt else { return }
             if case .verificationRequired = self.phase { return }
             self.wipeTransientSecrets()
@@ -90,12 +99,12 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
             self.phase = .failed("官网登录响应超时，请检查网络或展开左下角「手动输入 API」。")
         }
 
-        if webView.url == nil || webView.isLoading {
-            if webView.url == nil {
-                prewarmed = true
-                webView.load(URLRequest(url: loginMirrors[mirrorIndex], timeoutInterval: 20))
-            }
-        } else {
+        let current = webView.url?.absoluteString ?? ""
+        let usablePrewarmedPage = !current.isEmpty && current != "about:blank"
+        if !usablePrewarmedPage {
+            prewarmed = true
+            webView.load(URLRequest(url: loginMirrors[mirrorIndex], timeoutInterval: 25))
+        } else if !webView.isLoading {
             Task { await advanceAutomation() }
         }
     }
@@ -105,10 +114,15 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
     func destroySession() {
         timeoutTask?.cancel()
         timeoutTask = nil
+        pollTask?.cancel()
+        pollTask = nil
         wipeTransientSecrets()
         activeAttempt = false
         submittedCredentials = false
+        visitedServicesPage = false
+        visitedProductDetails = false
         clickedShowKey = false
+        framesetRetryCount = 0
         prewarmed = false
         webView.stopLoading()
         webView.loadHTMLString("", baseURL: nil)
@@ -124,14 +138,25 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         pendingEmail = nil
     }
 
-    // MARK: - WKNavigationDelegate
+    // MARK: - WKUIDelegate & WKNavigationDelegate
+
+    func webView(
+        _ webView: WKWebView,
+        createWebViewWith configuration: WKWebViewConfiguration,
+        for navigationAction: WKNavigationAction,
+        windowFeatures: WKWindowFeatures
+    ) -> WKWebView? {
+        if let url = navigationAction.request.url {
+            webView.load(URLRequest(url: url))
+        }
+        return nil
+    }
 
     func webView(
         _ webView: WKWebView,
         decidePolicyFor navigationAction: WKNavigationAction,
         decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
     ) {
-        // Intercept `target="_blank"` KiwiVM SSO links so they open inside this same ephemeral view.
         if navigationAction.targetFrame == nil, let url = navigationAction.request.url {
             webView.load(URLRequest(url: url))
             decisionHandler(.cancel)
@@ -160,13 +185,14 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         }
         if mirrorIndex + 1 < loginMirrors.count, !submittedCredentials {
             mirrorIndex += 1
-            webView.load(URLRequest(url: loginMirrors[mirrorIndex], timeoutInterval: 20))
+            webView.load(URLRequest(url: loginMirrors[mirrorIndex], timeoutInterval: 25))
             return
         }
         guard activeAttempt else { return }
         wipeTransientSecrets()
         activeAttempt = false
         timeoutTask?.cancel()
+        pollTask?.cancel()
         phase = .failed("无法连接搬瓦工官网，请检查网络代理或改用左下角「手动输入 API」。")
     }
 
@@ -177,50 +203,119 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         let currentURL = webView.url?.absoluteString ?? ""
         let host = webView.url?.host?.lowercased() ?? ""
 
-        // Branch 1: Inside KiwiVM panel (`kiwivm.64clouds.com` or `/kiwi`)
-        if host.contains("64clouds.com") || currentURL.contains("kiwivm") {
+        if host.contains("64clouds.com") || host.contains("itsyourip.com") || host.contains("kiwivm") {
             await extractFromKiwiVM(currentURL: currentURL)
             return
         }
 
-        // Branch 2: BandwagonHost WHMCS Client Area
         await advanceClientArea(currentURL: currentURL)
     }
 
     private func advanceClientArea(currentURL: String) async {
         let inspectScript = """
-        const text = (document.body ? document.body.innerText : '') || '';
-        const html = (document.documentElement ? document.documentElement.innerHTML : '') || '';
-        const hasTurnstile = !!document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"], #challenge-running');
-        const hasRecaptcha = !!document.querySelector('.g-recaptcha, iframe[src*="recaptcha"], iframe[src*="hcaptcha"]');
-        const hasImageCaptcha = !!document.querySelector('img[src*="verifyimage"], input[name="code"]');
-        const hasTwoFactor = !!document.querySelector('input[name="key"], input[name="twofa"], input[name="totp"]')
-            || /Two-Factor|Second Factor|两步验证/i.test(text);
-        const hasLoginForm = !!document.querySelector('input[name="username"], input[type="email"]')
-            && !!document.querySelector('input[name="password"]');
-        const hasLoginError = !!document.querySelector('.alert-danger, .errorbox')
-            && /incorrect|invalid|failed|错误|不正确/i.test(text);
-        const isLoggedIn = !!document.querySelector('a[href*="logout.php"]')
-            || /My Services|Active Products/i.test(text);
+        const titleText = document.title || '';
+        const bodyText = (document.body ? document.body.innerText : '') || '';
+        const jsCloudflare = /Just a moment|Attention Required|Checking your browser/i.test(titleText)
+            || !!document.querySelector('#challenge-running, #challenge-stage, #cf-please-wait');
+        const jsTurnstile = !!document.querySelector('.cf-turnstile, iframe[src*="challenges.cloudflare.com"]');
+        const jsRecaptcha = !!document.querySelector('.g-recaptcha, iframe[src*="recaptcha"], iframe[src*="hcaptcha"]');
+        const jsImageCaptcha = !!document.querySelector('img[src*="verifyimage"], input[name="code"]');
 
-        let kiwiHref = '';
-        const kiwiLink = document.querySelector('a[href*="kiwivm"], form[action*="kiwivm"]');
-        if (kiwiLink) {
-            if (kiwiLink.tagName === 'FORM') {
-                kiwiLink.submit();
-                kiwiHref = '__SUBMITTED__';
-            } else {
-                kiwiHref = kiwiLink.href || '';
+        const userInput = document.querySelector('input[name="username"], input[type="email"]');
+        const passInput = document.querySelector('input[name="password"]');
+        const jsHasLoginForm = !!userInput && !!passInput;
+
+        // BandwagonHost's public footer contains "My Services" even when logged out.
+        // Require absence of the login form plus an authenticated logout link.
+        const hasLogoutLink = !!document.querySelector('a[href*="logout.php"], a[href*="logout"]');
+        const jsIsLoggedIn = !jsHasLoginForm && hasLogoutLink;
+
+        const jsHasTwoFactor = !jsHasLoginForm && !jsIsLoggedIn && (
+            !!document.querySelector('input[name="key"], input[name="twofa"], input[name="totp"], input[name*="twofa" i]')
+            || (/Two-Factor|Second Factor|两步验证|Two Factor/i.test(bodyText) && !!document.querySelector('form input[type="text"], form input[type="tel"], form input[type="number"]'))
+        );
+
+        const alertEl = document.querySelector('.alert-danger, .errorbox, .alert-error, .logincontainer .alert');
+        const alertText = alertEl ? (alertEl.innerText || '') : '';
+        const jsHasLoginError = alertText.length > 0
+            || (jsHasLoginForm && /Login Details Incorrect|incorrect|invalid|failed/i.test(alertText));
+        const jsErrorCaptcha = /captcha|verify|security code|human|验证码/i.test(alertText);
+
+        let jsKiwiAction = '';
+        let jsKiwiHref = '';
+        let jsDetailsHref = '';
+
+        if (jsIsLoggedIn) {
+            const anchors = Array.from(document.querySelectorAll('a[href]'));
+            for (const a of anchors) {
+                const rawHref = a.getAttribute('href') || '';
+                const fullHref = a.href || '';
+                const label = (a.innerText || a.textContent || a.title || '').trim();
+                const matchesKiwiURL = /kiwivm|64clouds\\.com|itsyourip\\.com|modop=custom/i.test(fullHref);
+                const matchesKiwiLabel = /KiwiVM\\s*Control\\s*Panel|Open\\s*KiwiVM|\\bKiwiVM\\b/i.test(label);
+                if ((matchesKiwiURL || matchesKiwiLabel) && fullHref && !rawHref.startsWith('#') && !rawHref.toLowerCase().startsWith('javascript:void')) {
+                    a.removeAttribute('target');
+                    jsKiwiHref = fullHref;
+                    break;
+                }
+            }
+
+            if (!jsKiwiHref) {
+                const forms = Array.from(document.querySelectorAll('form'));
+                for (const f of forms) {
+                    const fAction = f.getAttribute('action') || '';
+                    const fText = (f.innerText || '') + ' ' + Array.from(f.querySelectorAll('input')).map(i => i.value || '').join(' ');
+                    if (/kiwivm|64clouds\\.com|itsyourip\\.com/i.test(fAction) || /KiwiVM\\s*Control\\s*Panel|Open\\s*KiwiVM/i.test(fText)) {
+                        f.removeAttribute('target');
+                        const submitter = f.querySelector('input[type="submit"], button[type="submit"], button, input[type="button"]');
+                        if (submitter) {
+                            submitter.click();
+                        } else {
+                            f.submit();
+                        }
+                        jsKiwiAction = '__CLICKED__';
+                        break;
+                    }
+                }
+            }
+
+            if (!jsKiwiHref && !jsKiwiAction) {
+                const buttons = Array.from(document.querySelectorAll('input[type="button"], input[type="submit"], button'));
+                for (const b of buttons) {
+                    const bLabel = (b.value || b.innerText || b.textContent || '').trim();
+                    const bOnclick = b.getAttribute('onclick') || '';
+                    if (/KiwiVM/i.test(bLabel) || /kiwivm|64clouds|itsyourip/i.test(bOnclick)) {
+                        b.click();
+                        jsKiwiAction = '__CLICKED__';
+                        break;
+                    }
+                }
+            }
+
+            if (!jsKiwiHref && !jsKiwiAction) {
+                for (const a of anchors) {
+                    const h = a.href || '';
+                    if (/clientarea\\.php\\?action=productdetails&id=[0-9]+/i.test(h)) {
+                        jsDetailsHref = h;
+                        break;
+                    }
+                }
             }
         }
-        let detailsHref = '';
-        if (!kiwiHref) {
-            const detail = document.querySelector('a[href*="clientarea.php?action=productdetails&id="]');
-            if (detail) detailsHref = detail.href || '';
-        }
+
         return {
-            hasTurnstile, hasRecaptcha, hasImageCaptcha, hasTwoFactor,
-            hasLoginForm, hasLoginError, isLoggedIn, kiwiHref, detailsHref
+            isCloudflareInterstitial: jsCloudflare,
+            hasTurnstile: jsTurnstile,
+            hasRecaptcha: jsRecaptcha,
+            hasImageCaptcha: jsImageCaptcha,
+            hasTwoFactor: jsHasTwoFactor,
+            hasLoginForm: jsHasLoginForm,
+            hasLoginError: jsHasLoginError,
+            errorMentionsCaptcha: jsErrorCaptcha,
+            isLoggedIn: jsIsLoggedIn,
+            kiwiAction: jsKiwiAction,
+            kiwiHref: jsKiwiHref,
+            detailsHref: jsDetailsHref
         };
         """
 
@@ -233,49 +328,52 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
             return
         }
 
+        let isCloudflare = (raw["isCloudflareInterstitial"] as? Bool) == true
         let isLoggedIn = (raw["isLoggedIn"] as? Bool) == true
-        let hasLoginError = (raw["hasLoginError"] as? Bool) == true
         let hasLoginForm = (raw["hasLoginForm"] as? Bool) == true
+        let hasLoginError = (raw["hasLoginError"] as? Bool) == true
+        let errorMentionsCaptcha = (raw["errorMentionsCaptcha"] as? Bool) == true
         let hasTwoFactor = (raw["hasTwoFactor"] as? Bool) == true
         let hasCaptcha = (raw["hasTurnstile"] as? Bool) == true
             || (raw["hasRecaptcha"] as? Bool) == true
             || (raw["hasImageCaptcha"] as? Bool) == true
 
-        if isLoggedIn {
-            // Destroy password in memory immediately once session is authenticated.
-            wipeTransientSecrets()
-            phase = .authenticating("已登录账号，正在进入 KiwiVM 提取 API 凭证…")
+        if isCloudflare && !hasLoginForm && !isLoggedIn {
+            phase = .verificationRequired("检测到 Cloudflare 安全验证，请在下方验证区完成验证后继续。")
+            return
+        }
 
-            let kiwiHref = (raw["kiwiHref"] as? String) ?? ""
-            if kiwiHref == "__SUBMITTED__" {
+        if isLoggedIn {
+            wipeTransientSecrets()
+            phase = .authenticating("已登录搬瓦工，正在进入 KiwiVM 提取 API 凭证…")
+
+            let kiwiAction = (raw["kiwiAction"] as? String) ?? ""
+            if kiwiAction == "__CLICKED__" {
                 return
             }
+            let kiwiHref = (raw["kiwiHref"] as? String) ?? ""
             if !kiwiHref.isEmpty, let url = URL(string: kiwiHref) {
                 webView.load(URLRequest(url: url))
                 return
             }
             let detailsHref = (raw["detailsHref"] as? String) ?? ""
-            if !detailsHref.isEmpty, !currentURL.contains("action=productdetails"), let url = URL(string: detailsHref) {
+            if !detailsHref.isEmpty, !visitedProductDetails, let url = URL(string: detailsHref) {
+                visitedProductDetails = true
                 webView.load(URLRequest(url: url))
                 return
             }
-            if !currentURL.contains("action=services"),
+            if !visitedServicesPage,
                let origin = webView.url.flatMap({ URL(string: "/", relativeTo: $0)?.absoluteURL }),
                let servicesURL = URL(string: "clientarea.php?action=services", relativeTo: origin)?.absoluteURL {
+                visitedServicesPage = true
                 webView.load(URLRequest(url: servicesURL))
                 return
             }
-            activeAttempt = false
-            timeoutTask?.cancel()
-            phase = .failed("该账号下未找到可用的 KiwiVM 主机服务，可改用左下角「手动输入 API」。")
-            return
-        }
 
-        if submittedCredentials && hasLoginError && !hasCaptcha && !hasTwoFactor {
-            wipeTransientSecrets()
             activeAttempt = false
             timeoutTask?.cancel()
-            phase = .failed("邮箱或密码不正确，请核对后重试。")
+            pollTask?.cancel()
+            phase = .failed("该账号下未找到可用的 KiwiVM 主机服务，可改用左下角「手动输入 API」。")
             return
         }
 
@@ -285,98 +383,180 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
             return
         }
 
-        if hasLoginForm, let email = pendingEmail, let password = pendingPassword {
-            // Fill credentials once; if a human captcha is also present, prefill and open the inline verification area.
-            let fillScript = """
-            const userField = document.querySelector('input[name="username"], input[type="email"]');
-            const passField = document.querySelector('input[name="password"]');
-            if (!userField || !passField) return false;
-            userField.value = email;
-            userField.dispatchEvent(new Event('input', { bubbles: true }));
-            passField.value = pwd;
-            passField.dispatchEvent(new Event('input', { bubbles: true }));
-            if (!holdSubmit) {
-                const form = passField.closest('form') || document.querySelector('form[action*="dologin"]');
-                if (form) { form.submit(); return true; }
+        if hasLoginForm {
+            if submittedCredentials {
+                wipeTransientSecrets()
+                if hasCaptcha || errorMentionsCaptcha {
+                    phase = .verificationRequired("官网要求完成验证码校验，请在下方验证区内完成验证并点击登录。")
+                    return
+                }
+                if hasLoginError {
+                    activeAttempt = false
+                    timeoutTask?.cancel()
+                    phase = .failed("邮箱或密码不正确，请核对后重试。")
+                    return
+                }
             }
-            return true;
-            """
-            _ = try? await webView.callAsyncJavaScript(
-                fillScript,
-                arguments: [
-                    "email": email,
-                    "pwd": password,
-                    "holdSubmit": hasCaptcha,
-                ],
-                in: nil,
-                contentWorld: .page
-            )
-            // Wipe password from Swift memory immediately after injecting into the ephemeral login DOM.
-            wipeTransientSecrets()
-            submittedCredentials = true
 
-            if hasCaptcha {
-                phase = .verificationRequired("需要完成人机验证，完成后点击验证区内的登录即可自动提取密钥。")
-            } else {
-                phase = .authenticating("正在校验账号凭证…")
+            if let email = pendingEmail, let password = pendingPassword {
+                let fillScript = """
+                const userField = document.querySelector('input[name="username"], input[type="email"]');
+                const passField = document.querySelector('input[name="password"]');
+                if (!userField || !passField) return false;
+                userField.focus();
+                userField.value = email;
+                userField.dispatchEvent(new Event('input', { bubbles: true }));
+                userField.dispatchEvent(new Event('change', { bubbles: true }));
+                passField.focus();
+                passField.value = pwd;
+                passField.dispatchEvent(new Event('input', { bubbles: true }));
+                passField.dispatchEvent(new Event('change', { bubbles: true }));
+                if (!holdSubmit) {
+                    const form = passField.closest('form') || document.querySelector('form[action*="dologin"]');
+                    if (form) {
+                        const btn = form.querySelector('input[type="submit"], button[type="submit"], #login');
+                        if (btn) {
+                            btn.click();
+                        } else if (typeof form.requestSubmit === 'function') {
+                            form.requestSubmit();
+                        } else {
+                            form.submit();
+                        }
+                        return true;
+                    }
+                }
+                return true;
+                """
+                _ = try? await webView.callAsyncJavaScript(
+                    fillScript,
+                    arguments: [
+                        "email": email,
+                        "pwd": password,
+                        "holdSubmit": hasCaptcha,
+                    ],
+                    in: nil,
+                    contentWorld: .page
+                )
+                wipeTransientSecrets()
+                submittedCredentials = true
+
+                if hasCaptcha {
+                    phase = .verificationRequired("需要完成人机验证，完成后点击验证区内的 Login 即可自动提取密钥。")
+                } else {
+                    phase = .authenticating("正在校验搬瓦工账号凭证…")
+                }
+                return
             }
-            return
         }
 
         if hasCaptcha {
-            wipeTransientSecrets()
             phase = .verificationRequired("检测到安全人机验证，请在下方验证区内点击通过。")
         }
     }
+
+    // MARK: - KiwiVM (`<frameset>` + `main-exec.php?mode=api`) Extraction
 
     private func extractFromKiwiVM(currentURL: String) async {
         wipeTransientSecrets()
         phase = .authenticating("正在读取 KiwiVM VEID 与 API Key…")
 
-        if !currentURL.contains("mode=api"),
-           let base = webView.url,
-           let apiURL = URL(string: "kiwi-main.php?mode=api", relativeTo: base)?.absoluteURL {
-            // KiwiVM uses either `main.php?mode=api` or `kiwi-main.php?mode=api`; query `?mode=api` on current path works on both.
-            var comps = URLComponents(url: base, resolvingAgainstBaseURL: true)
-            comps?.query = "mode=api"
-            webView.load(URLRequest(url: comps?.url ?? apiURL))
-            return
+        let kiwiScript = """
+        const docs = [document];
+        try {
+            for (let jsIdx = 0; jsIdx < window.frames.length; jsIdx++) {
+                try {
+                    if (window.frames[jsIdx].document) {
+                        docs.push(window.frames[jsIdx].document);
+                    }
+                } catch (e) {}
+            }
+        } catch (e) {}
+
+        const jsIsFrameset = document.getElementsByTagName('frameset').length > 0;
+        let jsCombinedText = '';
+        let jsCombinedHTML = '';
+        let jsApiMenuHref = '';
+        let jsContentFrameSrc = '';
+
+        const frameEls = Array.from(document.querySelectorAll('frame[src], iframe[src]'));
+        for (const fe of frameEls) {
+            if (fe.src && /main-exec\\.php/i.test(fe.src)) {
+                jsContentFrameSrc = fe.src;
+            }
         }
 
-        let extractScript = """
-        const bodyText = (document.body ? document.body.innerText : '') || '';
-        const html = (document.documentElement ? document.documentElement.innerHTML : '') || '';
-        const keyMatch = html.match(/private_[A-Za-z0-9]{16,64}/) || bodyText.match(/private_[A-Za-z0-9]{16,64}/);
-        let jsVeid = '';
-        const veidPatterns = [
-            /VEID[^0-9]{0,24}([0-9]{5,10})/i,
-            /veid\\s*[=:]\\s*["']?([0-9]{5,10})/i
-        ];
-        for (const re of veidPatterns) {
-            const m = bodyText.match(re) || html.match(re);
-            if (m && m[1]) { jsVeid = m[1]; break; }
-        }
-        let jsClickedShow = false;
-        if (!keyMatch) {
-            const candidates = Array.from(document.querySelectorAll('input[type="submit"], button, a'));
-            for (const el of candidates) {
-                const label = (el.value || el.innerText || '').trim();
-                if (/Show API Key|Generate new API key/i.test(label)) {
-                    el.click();
-                    jsClickedShow = true;
-                    break;
+        for (const d of docs) {
+            const dText = (d.body ? d.body.innerText : '') || '';
+            const dHTML = (d.documentElement ? d.documentElement.innerHTML : '') || '';
+            jsCombinedText += '\\n' + dText;
+            jsCombinedHTML += '\\n' + dHTML;
+
+            if (!jsApiMenuHref) {
+                const links = Array.from(d.querySelectorAll('a[href]'));
+                for (const a of links) {
+                    const h = a.href || '';
+                    const label = (a.innerText || a.textContent || '').trim();
+                    if (/mode=api/i.test(h) || /^API$|^REST\\s*API$|^API\\s*管理$/i.test(label)) {
+                        if (h && !h.toLowerCase().startsWith('javascript:')) {
+                            jsApiMenuHref = h;
+                            break;
+                        }
+                    }
                 }
             }
         }
+
+        const keyMatch = jsCombinedHTML.match(/private_[A-Za-z0-9]{16,64}/)
+            || jsCombinedText.match(/private_[A-Za-z0-9]{16,64}/);
+
+        let jsFoundVeid = '';
+        const veidPatterns = [
+            /Your\\s+VEID\\s*[:：]?\\s*([0-9]{4,12})/i,
+            /\\bVEID\\s*[:：=]\\s*["']?([0-9]{4,12})/i,
+            /\\$veid\\s*=\\s*["']?([0-9]{4,12})/i,
+            /veid=([0-9]{4,12})/i,
+            /VPS\\s+ID\\s*[:：]?\\s*([0-9]{4,12})/i
+        ];
+        for (const re of veidPatterns) {
+            const m = jsCombinedText.match(re) || jsCombinedHTML.match(re);
+            if (m && m[1]) {
+                jsFoundVeid = m[1];
+                break;
+            }
+        }
+
+        let jsTriggeredShow = false;
+        if (!keyMatch) {
+            for (const d of docs) {
+                const controls = Array.from(d.querySelectorAll('input[type="submit"], input[type="button"], button, a'));
+                for (const el of controls) {
+                    const label = (el.value || el.innerText || el.textContent || '').trim();
+                    if (/^Show\\s*API\\s*Key$/i.test(label) || /显示\\s*API\\s*密钥/i.test(label)) {
+                        el.click();
+                        jsTriggeredShow = true;
+                        break;
+                    }
+                }
+                if (jsTriggeredShow) break;
+            }
+        }
+
+        const jsOnApiPage = /mode=api/i.test(window.location.href)
+            || /REST\\s*API|Your\\s+API\\s+KEY|Show\\s+API\\s+Key/i.test(jsCombinedText);
+
         return {
-            veid: jsVeid,
+            isFrameset: jsIsFrameset,
+            onApiPage: jsOnApiPage,
+            apiMenuHref: jsApiMenuHref,
+            contentFrameSrc: jsContentFrameSrc,
+            veid: jsFoundVeid,
             apiKey: keyMatch ? keyMatch[0] : '',
-            triggeredShow: jsClickedShow
+            triggeredShow: jsTriggeredShow
         };
         """
 
         guard let result = try? await webView.callAsyncJavaScript(
-            extractScript,
+            kiwiScript,
             arguments: [:],
             in: nil,
             contentWorld: .page
@@ -387,11 +567,15 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
         let veid = (result["veid"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let apiKey = (result["apiKey"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let triggeredShow = (result["triggeredShow"] as? Bool) == true
+        let onApiPage = (result["onApiPage"] as? Bool) == true
+        let isFrameset = (result["isFrameset"] as? Bool) == true
+        let apiMenuHref = (result["apiMenuHref"] as? String) ?? ""
+        let contentFrameSrc = (result["contentFrameSrc"] as? String) ?? ""
 
         if !veid.isEmpty, !apiKey.isEmpty {
             timeoutTask?.cancel()
+            pollTask?.cancel()
             activeAttempt = false
-            // Purge ephemeral session immediately once credentials are extracted.
             webView.stopLoading()
             webView.loadHTMLString("", baseURL: nil)
             let types = WKWebsiteDataStore.allWebsiteDataTypes()
@@ -402,10 +586,43 @@ final class BandwagonWebAuthCoordinator: NSObject, ObservableObject, WKNavigatio
 
         if triggeredShow && !clickedShowKey {
             clickedShowKey = true
+            pollTask?.cancel()
+            pollTask = Task { [weak self] in
+                for delayMs in [700, 1600] {
+                    try? await Task.sleep(for: .milliseconds(delayMs))
+                    guard !Task.isCancelled, let self, self.activeAttempt else { return }
+                    await self.extractFromKiwiVM(currentURL: self.webView.url?.absoluteString ?? currentURL)
+                }
+            }
+            return
+        }
+
+        if !onApiPage {
+            if !apiMenuHref.isEmpty, let apiURL = URL(string: apiMenuHref) {
+                webView.load(URLRequest(url: apiURL))
+                return
+            }
+            if isFrameset && framesetRetryCount < 2 {
+                framesetRetryCount += 1
+                try? await Task.sleep(for: .milliseconds(400))
+                guard activeAttempt else { return }
+                await extractFromKiwiVM(currentURL: webView.url?.absoluteString ?? currentURL)
+                return
+            }
+            let baseForAPI = (!contentFrameSrc.isEmpty ? URL(string: contentFrameSrc) : nil) ?? webView.url
+            if let base = baseForAPI,
+               let execAPI = URL(string: "main-exec.php?mode=api", relativeTo: base)?.absoluteURL {
+                webView.load(URLRequest(url: execAPI))
+                return
+            }
+        }
+
+        if clickedShowKey && webView.isLoading {
             return
         }
 
         timeoutTask?.cancel()
+        pollTask?.cancel()
         activeAttempt = false
         phase = .failed("未能从 KiwiVM 自动读取到 API Key，请展开左下角「手动输入 API」绑定。")
     }

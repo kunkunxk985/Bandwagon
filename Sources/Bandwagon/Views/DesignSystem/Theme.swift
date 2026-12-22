@@ -280,9 +280,9 @@ enum Theme {
     }
 
     static let pagePadding: CGFloat = 28
-    /// Top inset aligning custom top-bar controls and the floating status capsule
-    /// along the traffic-light centerline with zero clipping.
-    static let topBarInset: CGFloat = 11
+    /// Top inset aligning 24pt top-bar controls (centerY = 17pt) with the native
+    /// hidden-titlebar traffic lights (y = 9..23, centerY = 16pt).
+    static let topBarInset: CGFloat = 5
     static let topChromeClearance: CGFloat = 52
     static let sidebarWidth: CGFloat = 216
     static let groupedRowHeight: CGFloat = 50

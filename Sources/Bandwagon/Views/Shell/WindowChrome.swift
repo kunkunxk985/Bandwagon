@@ -55,44 +55,31 @@ struct WindowChrome: NSViewRepresentable {
         if window.toolbar != nil {
             window.toolbar = nil
         }
-        // Clear every opaque / visual-effect / pocket decoration inside NSTitlebarContainerView
-        // while keeping the three standard traffic-light NSButtons and their ancestor chain intact.
-        let buttons = [
-            window.standardWindowButton(.closeButton),
-            window.standardWindowButton(.miniaturizeButton),
-            window.standardWindowButton(.zoomButton),
-        ].compactMap { $0 }
-        var keptViews = Set<ObjectIdentifier>()
-        for button in buttons {
-            var cursor: NSView? = button
-            while let current = cursor {
-                keptViews.insert(ObjectIdentifier(current))
-                cursor = current.superview
+        // Keep the three standard traffic-light buttons AND their internal macOS 26
+        // _NSCoreHostingView<ThemeWidgetView> subviews strictly visible and opaque.
+        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            if let button = window.standardWindowButton(kind) {
+                unhideRecursively(button)
             }
         }
-        if let themeFrame = window.contentView?.superview {
-            for child in themeFrame.subviews {
-                let className = String(describing: type(of: child))
-                if className.contains("Titlebar") {
-                    clearTitlebarBackdrops(in: child, keeping: keptViews)
-                }
+        // Hide ONLY sibling backdrop/decoration views (NSTitlebarBackgroundView,
+        // NSScrollPocket, _NSTitlebarDecorationView) next to NSTitlebarView — never
+        // touch NSTitlebarView itself or any traffic-light button subtree.
+        if let closeButton = window.standardWindowButton(.closeButton),
+           let titlebarView = closeButton.superview,
+           let containerView = titlebarView.superview {
+            for sibling in containerView.subviews where sibling !== titlebarView {
+                sibling.isHidden = true
             }
         }
     }
 
     @MainActor
-    private static func clearTitlebarBackdrops(in view: NSView, keeping keptViews: Set<ObjectIdentifier>) {
-        if !keptViews.contains(ObjectIdentifier(view)) {
-            if !(view is NSControl) {
-                view.isHidden = true
-                view.alphaValue = 0
-            }
-            return
-        }
-        view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor.clear.cgColor
+    private static func unhideRecursively(_ view: NSView) {
+        if view.isHidden { view.isHidden = false }
+        if view.alphaValue < 1 { view.alphaValue = 1 }
         for subview in view.subviews {
-            clearTitlebarBackdrops(in: subview, keeping: keptViews)
+            unhideRecursively(subview)
         }
     }
 }

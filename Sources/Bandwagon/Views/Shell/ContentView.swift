@@ -203,10 +203,10 @@ struct ContentView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Top chrome row aligned directly along the traffic-light centerline (~12pt top inset).
+            // Top chrome row aligned directly along the traffic-light centerline (centerY ≈ 16pt).
             HStack(spacing: 4) {
                 Color.clear
-                    .frame(width: 68, height: 26)
+                    .frame(width: 68, height: 24)
                 Spacer(minLength: 4)
                 SidebarChromeIconButton(
                     systemName: "magnifyingglass",
@@ -337,9 +337,9 @@ private struct SidebarChromeIconButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(hovered ? Color.primary : Theme.secondaryText)
-                .frame(width: 26, height: 26)
+                .frame(width: 24, height: 24)
                 .background(
                     hovered ? Theme.rowPressed : (showsBorderWhenIdle ? Theme.surface : Color.clear),
                     in: Circle()

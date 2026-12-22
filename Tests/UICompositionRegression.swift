@@ -38,7 +38,7 @@ struct UICompositionRegression {
         let fetchFonts = try source("scripts/fetch-fonts.sh")
         let connectionFields = try source("Sources/Bandwagon/Views/Components/ConnectionFields.swift")
 
-        // 1. Gemini macOS seamless full-height sidebar & hidden titlebar (zero white strip)
+        // 1. Gemini macOS seamless full-height sidebar & hidden titlebar (zero white strip, traffic lights preserved)
         require(
             app.contains(".windowStyle(.hiddenTitleBar)") &&
             !app.contains(".windowStyle(.titleBar)") &&
@@ -50,6 +50,9 @@ struct UICompositionRegression {
             chrome.contains("window.titleVisibility = .hidden") &&
             chrome.contains("window.styleMask.insert(.fullSizeContentView)") &&
             chrome.contains("window.titlebarSeparatorStyle = .none") &&
+            chrome.contains("unhideRecursively(button)") &&
+            chrome.contains("sibling !== titlebarView") &&
+            !chrome.contains("clearTitlebarBackdrops") &&
             overview.contains(".scrollEdgeEffectHidden(for: .top)") &&
             settings.contains(".scrollEdgeEffectHidden(for: .top)") &&
             !contentView.contains("NavigationSplitView") &&
@@ -60,7 +63,7 @@ struct UICompositionRegression {
             contentView.contains("Theme.sidebarNeutralSelection") &&
             !contentView.contains("Theme.sidebarHighlight") &&
             contentView.contains("foregroundStyle(isSelected ? Color.primary : Theme.secondaryText)"),
-            "Main window must use .hiddenTitleBar with a full-height seamless sidebar, cleared titlebar/scroll pockets, monochrome symbols, and soft neutral capsule selection"
+            "Main window must use .hiddenTitleBar with a full-height seamless sidebar, cleared titlebar/scroll pockets, intact traffic-light subviews, monochrome symbols, and soft neutral capsule selection"
         )
 
         // 2. No bottom status bar; floating top-right status & refresh capsule

@@ -60,7 +60,7 @@ struct CanvasStatusCapsule: View {
                     }
                     .padding(.leading, 10)
                     .padding(.trailing, 6)
-                    .frame(height: 26)
+                    .frame(height: 24)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -72,9 +72,9 @@ struct CanvasStatusCapsule: View {
                     Task { await model.load() }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(refreshHovered ? Color.primary : Theme.secondaryText)
-                        .frame(width: 24, height: 26)
+                        .frame(width: 22, height: 24)
                         .background(
                             refreshHovered ? Theme.rowHover : Color.clear,
                             in: Circle()
